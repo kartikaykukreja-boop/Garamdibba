@@ -1,5 +1,6 @@
 import SiteHeader from '../SiteHeader.jsx'
 import MobileDock from '../MobileDock.jsx'
+import Tracking from '../Tracking.jsx'
 import { SiteFooter, WhatsAppFloat } from '../site.jsx'
 import { JsonLd } from '../seo.jsx'
 import { SITE_URL, businessSchema } from '../siteData.js'
@@ -22,8 +23,14 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" suppressHydrationWarning>
       <head>
+        {/* Keeps a dismissed announcement bar hidden without a flash. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem('announcement')==='off')document.documentElement.dataset.announcement='off'}catch(e){}`,
+          }}
+        />
         {/* Google Tag Manager */}
         <script
           dangerouslySetInnerHTML={{
@@ -52,6 +59,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         <SiteFooter />
         <WhatsAppFloat />
         <MobileDock />
+        <Tracking />
         <JsonLd data={businessSchema} />
       </body>
     </html>

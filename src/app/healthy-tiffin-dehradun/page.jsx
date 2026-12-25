@@ -3,6 +3,7 @@ import {
   BowlShowcase,
   ButtonLink,
   CallToAction,
+  DinnerNote,
   Eyebrow,
   PageHero,
   PlansSection,
@@ -19,7 +20,7 @@ export default function HealthyPage() {
         eyebrow="Healthy tiffin • Dehradun"
         title="Healthy Tiffin Service in Dehradun"
         image={bowlImages['tex-mex']}
-        alt="Garam Dibba Tex-Mex bowl with spiced paneer, peppers, beans and corn"
+        alt="Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle, 30g protein."
         actions={(
           <>
             <ButtonLink to="/menu">View Menu</ButtonLink>
@@ -50,6 +51,7 @@ export default function HealthyPage() {
             specific health outcomes.
           </p>
           <p>Explore the current Garam Dibba menu and choose a plan that works for you.</p>
+          <DinnerNote />
         </div>
       </section>
 
@@ -58,19 +60,19 @@ export default function HealthyPage() {
           <div className="feature-icon"><Dumbbell /></div>
           <span className="card-number">01</span>
           <h3>Protein-focused</h3>
-          <p>Our bowls are built around paneer or chickpeas, with rice and vegetables.</p>
+          <p>Our bowls are built around paneer or chickpeas, with 26g protein in every bowl and 30g in the Tex-Mex.</p>
         </article>
         <article className="feature-card feature-mustard">
           <div className="feature-icon"><Leaf /></div>
           <span className="card-number">02</span>
           <h3>Vegetarian</h3>
-          <p>The current Garam Dibba menu is vegetarian, from the bowls to the North Indian lunches.</p>
+          <p>The current Garam Dibba menu is vegetarian, from the bowls to the North Indian lunches and dinners.</p>
         </article>
         <article className="feature-card feature-cream">
           <div className="feature-icon"><Sparkles /></div>
           <span className="card-number">03</span>
           <h3>Varied</h3>
-          <p>Eight protein bowls plus a rotating two-week menu, so every day doesn’t taste the same.</p>
+          <p>Seven protein bowls plus a rotating two-week menu for lunch and dinner, so every day doesn’t taste the same.</p>
         </article>
       </section>
 

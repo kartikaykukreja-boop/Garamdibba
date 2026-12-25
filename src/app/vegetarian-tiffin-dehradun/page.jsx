@@ -3,10 +3,12 @@ import {
   ButtonLink,
   CallToAction,
   DeliveryBand,
+  DeliveryFacts,
+  DinnerNote,
   Eyebrow,
-  NorthIndianTeaser,
   PageHero,
   PlansSection,
+  WeekMenu,
 } from '../../site.jsx'
 import { bowlImages } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
@@ -20,7 +22,7 @@ export default function VegetarianPage() {
         eyebrow="Vegetarian tiffin • Dehradun"
         title="Vegetarian Tiffin Service in Dehradun"
         image={bowlImages['pesto-paneer']}
-        alt="Garam Dibba Pesto Paneer bowl, a vegetarian tiffin meal in Dehradun"
+        alt="Pesto Paneer bowl with herby pesto-coated paneer and basil over rice."
         actions={(
           <>
             <ButtonLink to="/menu">Explore Vegetarian Menu</ButtonLink>
@@ -41,13 +43,14 @@ export default function VegetarianPage() {
         </div>
         <div className="story-copy">
           <p className="story-lede">
-            Our current menu includes eight vegetarian protein bowls, combining familiar Indian
-            favourites with modern flavour profiles, plus a two-week North Indian lunch menu.
+            Our current menu includes seven vegetarian protein bowls, combining familiar Indian
+            favourites with modern flavour profiles, plus a two-week North Indian menu for lunch and dinner.
           </p>
           <p>
             Whether you’re looking for a veg tiffin service near you, a convenient everyday meal or a
             longer meal plan, explore the Garam Dibba menu and choose the option that fits your routine.
           </p>
+          <DinnerNote />
           <span className="veg-badge"><span>●</span> Vegetarian menu</span>
         </div>
       </section>
@@ -57,7 +60,7 @@ export default function VegetarianPage() {
           <div className="section-heading heading-row">
             <div>
               <Eyebrow>Protein bowls</Eyebrow>
-              <h2>Eight vegetarian bowls.</h2>
+              <h2>Seven vegetarian bowls.</h2>
             </div>
             <ButtonLink to="/menu#protein-bowls" className="button-outline">See all bowls</ButtonLink>
           </div>
@@ -74,14 +77,14 @@ export default function VegetarianPage() {
             </div>
             <ButtonLink to="/menu#north-indian" className="button-outline">Full 2-week menu</ButtonLink>
           </div>
-          <NorthIndianTeaser />
+          <WeekMenu week="Week 1" limit={3} />
         </div>
       </section>
 
       <PlansSection />
 
       <DeliveryBand title="Veg tiffin, delivered in Dehradun.">
-        <p>Check whether Garam Dibba currently delivers to your area of Dehradun before placing your order.</p>
+        <DeliveryFacts areas />
       </DeliveryBand>
 
       <CallToAction />

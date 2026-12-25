@@ -15,16 +15,16 @@ import {
   BowlShowcase,
   ButtonLink,
   CallToAction,
-  DeliveryAreas,
   DeliveryBand,
+  DeliveryFacts,
+  DinnerNote,
   Eyebrow,
   FaqSection,
   PageHero,
   PlansSection,
 } from '../../site.jsx'
-import { bowls, dehradunFaqs, pageMeta, plans } from '../../siteData.js'
+import { bowls, dehradunFaqs, plans } from '../../siteData.js'
 import { bowlImages } from '../../images.js'
-import { JsonLd } from '../../seo.jsx'
 import { buildMetadata } from '../../metadata.js'
 
 const ROUTE = '/tiffin-service-dehradun'
@@ -41,12 +41,11 @@ const audiences = [
 export default function DehradunPage() {
   return (
     <main>
-      <JsonLd data={pageMeta[ROUTE].schema} />
       <PageHero
         eyebrow="Garam Dibba • Dehradun"
         title="Tiffin Service in Dehradun"
         image={bowlImages['paneer-lababdar']}
-        alt="Garam Dibba Paneer Lababdar bowl with rice, packed for tiffin delivery in Dehradun"
+        alt="Paneer Lababdar bowl with paneer in a rich onion-tomato gravy beside steamed rice."
         actions={(
           <>
             <ButtonLink to="/menu">View Menu</ButtonLink>
@@ -72,6 +71,7 @@ export default function DehradunPage() {
             Whether you’re a student, working professional, fitness-conscious customer or someone
             living away from home, Garam Dibba gives you an easier way to plan your meals.
           </p>
+          <DinnerNote />
         </div>
       </section>
 
@@ -85,14 +85,14 @@ export default function DehradunPage() {
             <article className="reason-card">
               <Leaf aria-hidden="true" />
               <h3>Vegetarian meals with more variety</h3>
-              <p>Our current protein bowl menu includes eight vegetarian meals:</p>
+              <p>Our current protein bowl menu includes seven vegetarian meals:</p>
               <ul className="chip-list">
                 {bowls.map((bowl) => <li key={bowl.slug}>{bowl.name}</li>)}
               </ul>
               <p>
                 From familiar Indian flavours to more contemporary options, the menu is designed to
-                make everyday tiffin feel less repetitive, with a two-week North Indian lunch menu
-                alongside.
+                make everyday tiffin feel less repetitive, with a two-week North Indian menu for
+                lunch and dinner alongside.
               </p>
             </article>
             <article className="reason-card">
@@ -104,7 +104,7 @@ export default function DehradunPage() {
                   <li key={plan.id}><span>{plan.short}</span><strong>₹{plan.price}/box</strong></li>
                 ))}
               </ul>
-              <p>Delivery is available Monday to Saturday. Protein bowls have a separate set of plans.</p>
+              <p>Delivery is available Monday to Saturday. Dinner and protein bowls have their own plans.</p>
             </article>
             <article className="reason-card">
               <Clock3 aria-hidden="true" />
@@ -125,7 +125,7 @@ export default function DehradunPage() {
           or a nearby tiffin service are usually looking for the same thing: a convenient meal option
           available where they live or work.
         </p>
-        <p>Garam Dibba serves customers in Dehradun based on current delivery availability. Check delivery availability before ordering.</p>
+        <DeliveryFacts />
       </DeliveryBand>
 
       <section className="section shell">
@@ -175,9 +175,7 @@ export default function DehradunPage() {
         <article className="info-card info-card-wide">
           <Truck aria-hidden="true" />
           <h2>Tiffin Delivery in Dehradun</h2>
-          <p>Garam Dibba provides tiffin and meal delivery according to the current service schedule.</p>
-          <p><strong>Delivery days:</strong> Monday–Saturday</p>
-          <DeliveryAreas />
+          <DeliveryFacts areas />
           <Link className="text-link" href="/tiffin-delivery-dehradun">How delivery works <ArrowRight size={18} /></Link>
         </article>
       </section>
@@ -217,7 +215,7 @@ export default function DehradunPage() {
       <PlansSection
         eyebrow="North Indian lunch plans"
         title="Homestyle Lunch Plans for Your Routine"
-        intro="These prices apply to the North Indian lunch menu. See the meal-plans page for the separate protein bowl options."
+        intro="These prices apply to the North Indian lunch menu. See the meal-plans page for dinner, combos and protein bowls."
       />
 
       <FaqSection faqs={dehradunFaqs} />

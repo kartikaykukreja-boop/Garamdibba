@@ -22,7 +22,7 @@ export function policyMetadata({ route, title, description }) {
       title,
       description,
       url: route,
-      images: ['/bowls/paneer-lababdar.jpg'],
+      images: ['/images/garam-dibba-veg-tiffin-dehradun-share.jpg'],
     },
     twitter: { card: 'summary_large_image', title, description },
   }

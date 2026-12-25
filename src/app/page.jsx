@@ -1,72 +1,65 @@
-import CutoffCountdown from '../components/CutoffCountdown.jsx'
-import Image from 'next/image'
 import Link from 'next/link'
 import {
   ArrowRight,
+  Camera,
+  CalendarCheck,
   CalendarDays,
-  IndianRupee,
+  ChefHat,
   MapPin,
+  MessageCircle,
+  Moon,
+  RefreshCw,
   Soup,
   Sparkles,
   Utensils,
 } from 'lucide-react'
+import CutoffCountdown from '../components/CutoffCountdown.jsx'
+import HomeHero from '../HomeHero.jsx'
 import {
   BowlShowcase,
   ButtonLink,
-  OrderOnlineButton,
   CallToAction,
+  ComboTeaser,
   DeliveryBand,
+  DeliveryFacts,
   Eyebrow,
+  FaqSection,
   FounderSection,
+  Helper,
+  InstagramStrip,
+  OffersSection,
+  OrderButton,
+  OrderOnlineButton,
+  PhotoFigure,
   PlansSection,
+  ReviewsSection,
+  WeekMenu,
 } from '../site.jsx'
 import { photos } from '../images.js'
+import { currentMenuWeek } from '../menuWeek.js'
 import { buildMetadata } from '../metadata.js'
-import { CHECK_DELIVERY_MESSAGE, whatsappHref } from '../siteData.js'
+import { FROM, homeFaqs, whatsappHref } from '../siteData.js'
 
 export const metadata = buildMetadata('/')
 
+// Rebuilt hourly so "This week's menu" changes on its own.
+export const revalidate = 3600
+
+const promises = [
+  { icon: ChefHat, title: 'Cooked fresh every day', text: 'Lunch in the morning, dinner in the evening. Nothing reheated from yesterday.' },
+  { icon: Utensils, title: '3 rotis, no shortcuts', text: 'Dal, sabzi, rice, 3 rotis, curd and salad in every box.' },
+  { icon: RefreshCw, title: 'Two weeks, no repeat', text: 'A rotating two-week menu, so Monday doesn’t taste like last Monday.' },
+  { icon: Camera, title: 'Real food, real photos', text: 'What you see here is what comes in your dibba.' },
+  { icon: CalendarCheck, title: 'Mon–Sat, on time', text: 'Order lunch by 12:30 PM, dinner by 7 PM.' },
+]
+
 export default function HomePage() {
+  const week = currentMenuWeek()
+
   return (
     <main>
-      <section className="home-hero shell">
-        <div className="hero-copy">
-          <Eyebrow light>Vegetarian tiffin • Dehradun</Eyebrow>
-          <h1>Fresh vegetarian lunch, <em>sorted.</em></h1>
-          <p className="hero-tagline">Protein bowls and homestyle North Indian meals, delivered in Dehradun.</p>
-          <p className="hero-lede">
-            Garam Dibba brings a fresh take to everyday tiffin in Dehradun. Choose from a menu of
-            vegetarian meals with modern flavours, pick a meal plan that fits your routine, and get
-            your food delivered Monday to Saturday.
-          </p>
-          <CutoffCountdown className="hero-countdown" />
-          <div className="hero-actions">
-            <OrderOnlineButton />
-            <ButtonLink to="/meal-plans" className="button-cream">View plans</ButtonLink>
-          </div>
-          <div className="hero-meta" aria-label="Service highlights">
-            <span><CalendarDays size={18} /> Monday–Saturday</span>
-            <span><IndianRupee size={18} /> From ₹130/box</span>
-            <span><Sparkles size={18} /> 8 protein bowls</span>
-          </div>
-        </div>
-
-        <div className="hero-art" aria-label="Garam Dibba meal bowl">
-          <Image
-            src={photos.heroBowl}
-            alt="Garam Dibba grilled paneer bowl with rice, sautéed mushrooms and roasted red pepper chutney"
-            fill
-            preload
-            placeholder="blur"
-            quality={85}
-            sizes="(max-width: 980px) 100vw, 680px"
-          />
-          <div className="hero-sticker">
-            <span>Aaj ka lunch?</span>
-            <strong>Sorted.</strong>
-          </div>
-        </div>
-      </section>
+      <HomeHero />
+      <div className="shell menu-countdown"><CutoffCountdown /></div>
 
       <section className="mobile-home-actions shell" aria-labelledby="mobile-actions-title">
         <div className="mobile-section-heading">
@@ -76,7 +69,7 @@ export default function HomePage() {
         <div className="mobile-action-grid">
           <Link href="/menu#protein-bowls">
             <Sparkles aria-hidden="true" />
-            <span><strong>Protein bowls</strong><small>8 flavours</small></span>
+            <span><strong>Protein bowls</strong><small>7 flavours</small></span>
             <ArrowRight aria-hidden="true" />
           </Link>
           <Link href="/menu#north-indian">
@@ -84,12 +77,17 @@ export default function HomePage() {
             <span><strong>North Indian</strong><small>Homestyle lunch</small></span>
             <ArrowRight aria-hidden="true" />
           </Link>
+          <Link href="/dinner">
+            <Moon aria-hidden="true" />
+            <span><strong>Dinner</strong><small>Order by 7 PM</small></span>
+            <ArrowRight aria-hidden="true" />
+          </Link>
           <Link href="/meal-plans">
             <CalendarDays aria-hidden="true" />
             <span><strong>Meal plans</strong><small>From 1 day</small></span>
             <ArrowRight aria-hidden="true" />
           </Link>
-          <a href={whatsappHref(CHECK_DELIVERY_MESSAGE)} target="_blank" rel="noreferrer">
+          <a href={whatsappHref()} target="_blank" rel="noreferrer">
             <MapPin aria-hidden="true" />
             <span><strong>Check delivery</strong><small>Ask on WhatsApp</small></span>
             <ArrowRight aria-hidden="true" />
@@ -99,9 +97,9 @@ export default function HomePage() {
 
       <div className="marquee" aria-label="Garam Dibba qualities">
         <div>
-          <span>Vegetarian menu</span><b>✦</b><span>Protein-focused</span><b>✦</b>
-          <span>Delivered Mon–Sat</span><b>✦</b><span>Ghar jaisa</span><b>✦</b>
-          <span>Dibba kholke dekho</span><b>✦</b>
+          <span>Vegetarian menu</span><b>✦</b><span>Lunch + dinner</span><b>✦</b>
+          <span>Delivered Mon–Sat</span><b>✦</b><span>Ghar jaisa <Helper>Just like home</Helper></span><b>✦</b>
+          <span>Dibba kholke dekho <Helper>Open the box and see.</Helper></span><b>✦</b>
         </div>
       </div>
 
@@ -112,6 +110,7 @@ export default function HomePage() {
           <p className="story-lede intro-lede">
             Finding a reliable tiffin service in Dehradun shouldn’t mean settling for the same meal every day.
           </p>
+          <PhotoFigure className="intro-photo" photo={photos.everydayDabba} sizes="(max-width: 760px) 92vw, 600px" />
         </div>
         <div className="intro-copy">
           <p>
@@ -121,15 +120,28 @@ export default function HomePage() {
             Garam Dibba gives you a simple way to plan your food.
           </p>
           <p>
-            Our current menu includes eight vegetarian protein bowls, from Hot & Sour Paneer and
-            Paneer Pasanda to Paneer Lababdar, Pindi Chole, Tex-Mex, Pesto and Korean Paneer options,
-            alongside a two-week North Indian lunch menu.
+            Our menu has seven vegetarian protein bowls, from Hot & Sour Paneer and Paneer Pasanda to
+            Paneer Lababdar, Pindi Chole, Tandoori Malai Paneer, Tex-Mex and Pesto Paneer, plus a
+            two-week North Indian menu for lunch and dinner.
           </p>
           <p>Choose a single box or a longer meal plan depending on your routine.</p>
           <div className="inline-actions">
             <ButtonLink to="/tiffin-service-dehradun" className="button-outline">Explore Tiffin Service in Dehradun</ButtonLink>
-            <Link className="text-link" href="/menu">View Today’s Menu <ArrowRight size={18} /></Link>
+            <Link className="text-link" href="/dinner">See dinner <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
+        </div>
+      </section>
+
+      <section className="section menu-teaser week-section">
+        <div className="shell">
+          <div className="section-heading heading-row">
+            <div>
+              <Eyebrow>North Indian lunch · {week}</Eyebrow>
+              <h2>This week’s menu</h2>
+            </div>
+            <ButtonLink to="/menu#north-indian" className="button-outline">Full 2-week menu</ButtonLink>
+          </div>
+          <WeekMenu week={week} />
         </div>
       </section>
 
@@ -138,72 +150,90 @@ export default function HomePage() {
           <div className="section-heading heading-row">
             <div>
               <Eyebrow>The protein bowls</Eyebrow>
-              <h2>Eight bowls. Zero repetitive lunches.</h2>
+              <h2>Seven bowls. Zero repetitive lunches.</h2>
             </div>
             <ButtonLink to="/menu" className="button-outline">See the full menu</ButtonLink>
           </div>
           <BowlShowcase />
-          <Link className="north-strip" href="/menu#north-indian">
-            <span className="north-strip-label">Plus</span>
-            <span>
-              <strong>A two-week North Indian lunch menu</strong>
-              Dal tadka, rajma, kadhi, makhani dal with paneer and parathas, with rice, rotis, curd and salad.
-            </span>
-            <ArrowRight aria-hidden="true" />
-          </Link>
         </div>
       </section>
 
-      <section className="mobile-plan-preview" aria-labelledby="mobile-plans-title">
+      <section className="plan-preview" aria-labelledby="glance-title">
         <div className="shell">
           <div className="mobile-section-heading">
             <p className="eyebrow eyebrow-light">Pick your routine</p>
-            <h2 id="mobile-plans-title">Plans at a glance</h2>
+            <h2 id="glance-title">Plans at a glance</h2>
             <p>Choose the food first. Pick the duration when you are ready.</p>
           </div>
-          <div className="mobile-plan-options">
-            <Link href="/meal-plans#protein-bowl-plans">
-              <Sparkles aria-hidden="true" />
-              <span><strong>Protein bowl plans</strong><small>From ₹135 per bowl</small></span>
-              <ArrowRight aria-hidden="true" />
-            </Link>
+          <div className="glance-options">
             <Link href="/meal-plans#plans">
               <Utensils aria-hidden="true" />
-              <span><strong>North Indian plans</strong><small>From ₹130 per box</small></span>
+              <span><strong>Lunch plans</strong><small>from ₹{FROM.lunch} a box</small></span>
+              <ArrowRight aria-hidden="true" />
+            </Link>
+            <Link href="/meal-plans#dinner-plans">
+              <Moon aria-hidden="true" />
+              <span><strong>Dinner plans</strong><small>from ₹{FROM.dinner} a box</small></span>
+              <ArrowRight aria-hidden="true" />
+            </Link>
+            <Link href="/meal-plans#protein-bowl-plans">
+              <Sparkles aria-hidden="true" />
+              <span><strong>Protein bowl plans</strong><small>from ₹{FROM.bowl} a bowl</small></span>
               <ArrowRight aria-hidden="true" />
             </Link>
           </div>
-          <Link className="mobile-view-all" href="/meal-plans">Compare all plans <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>
+
+      <ComboTeaser />
 
       <div className="desktop-home-plans">
         <PlansSection />
       </div>
 
-      <div className="home-supporting-content">
-        <FounderSection />
+      <section className="section shell promise-section">
+        <div className="section-heading centered-heading">
+          <Eyebrow>Every box, every day</Eyebrow>
+          <h2>Our promise</h2>
+        </div>
+        <div className="promise-cards">
+          {promises.map(({ icon: Icon, title, text }) => (
+            <article key={title}>
+              <Icon aria-hidden="true" />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
 
-        <DeliveryBand title="Looking for a Tiffin Service Near You?">
-          <p>
-            Searching for a tiffin service near me, home tiffin service or tiffin delivery in Dehradun?
-            Garam Dibba makes everyday meals easier with vegetarian food, flexible meal plans and a
-            simple ordering process.
-          </p>
-          <p>Check whether Garam Dibba currently delivers to your area of Dehradun before placing your order.</p>
-        </DeliveryBand>
+      <ReviewsSection />
 
-        <CallToAction />
-      </div>
+      <FounderSection />
+
+      <DeliveryBand title="Looking for a Tiffin Service Near You?">
+        <DeliveryFacts areas />
+      </DeliveryBand>
+
+      <OffersSection />
+
+      <FaqSection faqs={homeFaqs} />
+
+      <InstagramStrip />
+
+      <div className="desktop-only"><CallToAction /></div>
 
       <section className="mobile-order-prompt">
         <div className="shell">
           <div>
-            <p className="eyebrow eyebrow-light">Ready for lunch?</p>
+            <p className="eyebrow eyebrow-light"><MessageCircle size={15} aria-hidden="true" /> Lunch or dinner?</p>
             <h2>Order in a minute.</h2>
-            <p>Pick your plan, pin your address and pay online. We’ll take it from there.</p>
+            <p>Order lunch and bowls online, or send “MENU” on WhatsApp for dinner and combos.</p>
           </div>
-          <OrderOnlineButton className="button-cream" />
+          <div className="cta-buttons">
+            <OrderOnlineButton className="button-cream" />
+            <OrderButton />
+          </div>
         </div>
       </section>
     </main>

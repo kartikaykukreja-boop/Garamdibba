@@ -25,7 +25,6 @@ const BOWL_ALLERGENS = {
   'paneer-lababdar': ['dairy', 'tree_nuts'],
   'tex-mex': ['dairy'],
   'pesto-paneer': ['dairy', 'tree_nuts'],
-  'korean-paneer': ['dairy', 'soy', 'sesame', 'gluten'],
   'paneer-pasanda': ['dairy', 'tree_nuts'],
   'hot-and-sour-paneer': ['dairy', 'soy', 'gluten'],
 }
@@ -56,7 +55,7 @@ export const MENUS = {
     name: 'Protein Bowls',
     unit: 'bowl',
     units: 'bowls',
-    blurb: 'Eight paneer and chickpea bowls, 26g protein (30g in the Tex-Mex).',
+    blurb: 'Seven paneer and chickpea bowls, 26g protein (30g in the Tex-Mex).',
     plans: withMeta('protein_bowl', proteinBowlPlans),
   },
 }
