@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Check, Heart, Leaf, Package, Sparkles } from 'lucide-react'
-import { CallToAction, Eyebrow, FounderSection, PageHero } from '../../site.jsx'
+import { CallToAction, Eyebrow, FounderSection, PageHero, PhotoFigure, ReviewsSection } from '../../site.jsx'
 import { dishGallery, photos } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
 
@@ -21,7 +21,7 @@ const values = [
   {
     icon: Package,
     title: 'Generous',
-    text: 'A proper lunch should leave you happy, satisfied and ready for the rest of your day.',
+    text: 'A proper meal should leave you happy, satisfied and ready for the rest of your day.',
   },
   {
     icon: Leaf,
@@ -36,16 +36,38 @@ export default function AboutPage() {
       <PageHero
         eyebrow="Our story"
         title="Made with care. Served with love."
-        image={photos.founderWide}
-        alt="The founder of Garam Dibba smiling with a cup of tea against a brick wall"
+        image={photos.founderWide.src}
+        alt={photos.founderWide.alt}
       >
         <p>
-          Garam Dibba began with a mother wondering what her children would eat away from home, and grew
+          Garam Dibba began with Pooja Kukreja wondering what her children would eat away from home, and grew
           into a kitchen that cooks the simple, familiar food so many of us miss.
         </p>
       </PageHero>
 
       <FounderSection full />
+
+      <section className="section-flush shell promise-grid">
+        <div className="promise-art kitchen-art">
+          <Image
+            src={photos.kitchenTeam.src}
+            alt={photos.kitchenTeam.alt}
+            placeholder="blur"
+            sizes="(max-width: 760px) 100vw, 560px"
+          />
+        </div>
+        <div className="promise-copy">
+          <Eyebrow>In the kitchen</Eyebrow>
+          <h2>Packed by people who care.</h2>
+          <p>
+            Every dibba is cooked fresh that day at our kitchen in IT Park, Dehradun: lunch in the morning,
+            dinner in the evening.
+          </p>
+          <Link className="text-link" href="/dinner">
+            Now for dinner too <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
 
       <section className="values-section">
         <div className="shell">
@@ -73,25 +95,23 @@ export default function AboutPage() {
         </div>
         <div className="gallery-grid">
           {dishGallery.map((photo) => (
-            <figure className="gallery-item" key={photo.alt}>
-              <Image
-                src={photo.src}
-                alt={photo.alt}
-                fill
-                placeholder="blur"
-                sizes="(max-width: 980px) 50vw, 290px"
-              />
-            </figure>
+            <PhotoFigure
+              className="gallery-item"
+              photo={photo}
+              sizes="(max-width: 980px) 50vw, 290px"
+              key={photo.caption}
+            />
           ))}
         </div>
       </section>
 
-      <section className="section-flush shell promise-grid">
+      <ReviewsSection />
+
+      <section className="section shell promise-grid">
         <div className="promise-art">
           <Image
-            src={photos.garamDabbaArt}
-            alt="Hand-drawn homestyle Indian meal boxes"
-            fill
+            src={photos.tiffinArt.src}
+            alt={photos.tiffinArt.alt}
             placeholder="blur"
             sizes="(max-width: 760px) 100vw, 620px"
           />
@@ -105,9 +125,9 @@ export default function AboutPage() {
             warm, straightforward and unmistakably homely.
           </p>
           <ul className="check-list">
-            <li><Check /> Eight protein bowls and a two-week North Indian lunch menu</li>
+            <li><Check /> Seven protein bowls and a two-week North Indian menu for lunch and dinner</li>
             <li><Check /> Seasonal vegetables chosen around freshness</li>
-            <li><Check /> Friendly WhatsApp ordering, Monday to Saturday</li>
+            <li><Check /> Friendly WhatsApp ordering for lunch and dinner, Monday to Saturday</li>
           </ul>
           <Link className="text-link" href="/menu">
             Explore the menu <ArrowRight size={18} />

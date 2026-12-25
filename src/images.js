@@ -1,26 +1,31 @@
 // Static imports let next/image read each photo's dimensions at build time,
 // generate blur placeholders and serve resized AVIF/WebP versions.
-import hotAndSourPaneer from '../public/bowls/hot-and-sour-paneer.jpg'
-import tandooriMalaiPaneer from '../public/bowls/tandoori-malai-paneer.jpg'
-import pindiChole from '../public/bowls/pindi-chole.jpg'
-import paneerLababdar from '../public/bowls/paneer-lababdar.jpg'
-import texMex from '../public/bowls/tex-mex.jpg'
-import paneerPasanda from '../public/bowls/paneer-pasanda.jpg'
-import pestoPaneer from '../public/bowls/pesto-paneer.jpg'
-import koreanPaneer from '../public/bowls/korean-paneer.jpg'
-import heroBowl from '../public/hero-bowl.png'
-import founder from '../public/founder.jpg'
-import founderWide from '../public/founder-wide.jpg'
-import garamDabbaArt from '../public/garam-dabba-art.png'
-import whatsappQr from '../public/whatsapp-qr-card.png'
-import rajmaChawal from '../public/gallery/dibba-rajma-chawal.jpg'
-import choleBhature from '../public/gallery/dibba-chole-bhature.jpg'
-import alooParatha from '../public/gallery/dibba-aloo-paratha.jpg'
-import poha from '../public/gallery/dibba-poha.jpg'
-import idliVadaSambar from '../public/gallery/dibba-idli-vada-sambar.jpg'
-import vadaPav from '../public/gallery/dibba-vada-pav.jpg'
-import vadaPavChutney from '../public/gallery/dibba-vada-pav-chutney.jpg'
-import friedRiceManchurian from '../public/gallery/dibba-fried-rice-manchurian.jpg'
+import heroDesktop from '../public/images/garam-dibba-veg-tiffin-dehradun-hero-desktop.webp'
+import heroMobile from '../public/images/garam-dibba-veg-tiffin-dehradun-hero-mobile.webp'
+import hotAndSourPaneer from '../public/images/garam-dibba-hot-and-sour-paneer-protein-bowl.webp'
+import tandooriMalaiPaneer from '../public/images/garam-dibba-tandoori-malai-paneer-protein-bowl.webp'
+import pindiChole from '../public/images/garam-dibba-pindi-chole-protein-bowl.webp'
+import paneerLababdar from '../public/images/garam-dibba-paneer-lababdar-protein-bowl.webp'
+import texMex from '../public/images/garam-dibba-tex-mex-paneer-protein-bowl.webp'
+import paneerPasanda from '../public/images/garam-dibba-paneer-pasanda-bowl.webp'
+import pestoPaneer from '../public/images/garam-dibba-pesto-paneer-protein-bowl.webp'
+import everydayDabba from '../public/images/garam-dibba-everyday-dabba-veg-thali-tiffin.webp'
+import dinnerPavBhaji from '../public/images/garam-dibba-dinner-pav-bhaji.webp'
+import dinnerPaneerBhurji from '../public/images/garam-dibba-dinner-paneer-bhurji-pav.webp'
+import kitchenTeam from '../public/images/garam-dibba-kitchen-team-dehradun.webp'
+import tiffinDelivery from '../public/images/garam-dibba-tiffin-delivery-dehradun.webp'
+import founder from '../public/images/garam-dibba-co-founder-pooja.webp'
+import founderWide from '../public/images/garam-dibba-co-founder-pooja-wide.webp'
+import tiffinArt from '../public/images/garam-dibba-hand-drawn-tiffin-illustration.webp'
+import whatsappQr from '../public/images/garam-dibba-whatsapp-menu-qr.png'
+import rajmaChawal from '../public/images/garam-dibba-rajma-chawal-lunch-tiffin.webp'
+import alooParatha from '../public/images/garam-dibba-aloo-paratha-with-curd.webp'
+import choleBhature from '../public/images/tea-time-chole-bhature.webp'
+import poha from '../public/images/tea-time-poha.webp'
+import idliVadaSambar from '../public/images/tea-time-idli-vada-sambar.webp'
+import vadaPav from '../public/images/tea-time-vada-pav.webp'
+import vadaPavChutneys from '../public/images/tea-time-vada-pav-chutneys.webp'
+import friedRiceManchurian from '../public/images/tea-time-fried-rice-manchurian.webp'
 
 export const bowlImages = {
   'hot-and-sour-paneer': hotAndSourPaneer,
@@ -30,26 +35,42 @@ export const bowlImages = {
   'tex-mex': texMex,
   'paneer-pasanda': paneerPasanda,
   'pesto-paneer': pestoPaneer,
-  'korean-paneer': koreanPaneer,
 }
 
+const photo = (src, alt, caption) => ({ src, alt, caption })
+
 export const photos = {
-  heroBowl,
-  founder,
-  founderWide,
-  garamDabbaArt,
-  whatsappQr,
-  rajmaChawal,
-  alooParatha,
+  heroDesktop,
+  heroMobile,
+  everydayDabba: photo(everydayDabba, 'Open Garam Dibba veg tiffin with dal, sabzi, rice, rotis, salad and lime.', 'Everyday Dabba'),
+  dinnerPavBhaji: photo(dinnerPavBhaji, 'Pav bhaji with buttered pav, green chutney and onion from Garam Dibba.', 'Pav bhaji'),
+  dinnerPaneerBhurji: photo(dinnerPaneerBhurji, 'Paneer bhurji with soft pav from Garam Dibba.', 'Paneer bhurji pav'),
+  kitchenTeam: photo(kitchenTeam, 'Garam Dibba kitchen team member smiling with a freshly packed veg tiffin in Dehradun.'),
+  tiffinDelivery: photo(tiffinDelivery, 'Packed Garam Dibba tiffin box in its red sleeve, ready for delivery in Dehradun.'),
+  founder: photo(founder, 'Pooja Kukreja, co-founder of Garam Dibba, smiling with a cup of tea.'),
+  founderWide: photo(founderWide, 'Pooja Kukreja, co-founder of Garam Dibba, smiling with a cup of tea.'),
+  tiffinArt: photo(tiffinArt, 'Hand-drawn illustration of Garam Dibba tiffin boxes.'),
+  whatsappQr: photo(whatsappQr, 'QR code to get the Garam Dibba menu on WhatsApp.'),
+  rajmaChawal: photo(rajmaChawal, 'Rajma chawal, a homestyle North Indian lunch from the Garam Dibba tiffin menu.', 'Rajma chawal'),
+  alooParatha: photo(alooParatha, 'Aloo paratha served with fresh curd, from the Garam Dibba lunch menu.', 'Aloo paratha'),
 }
 
 export const dishGallery = [
-  { src: rajmaChawal, alt: 'Rajma chawal thali with pickled onion and green chutney' },
-  { src: choleBhature, alt: 'Chole bhature with fluffy fried bhature' },
-  { src: alooParatha, alt: 'Buttery aloo paratha served with fresh curd and paneer cubes' },
-  { src: poha, alt: 'Poha with peanuts, onion and coriander' },
-  { src: idliVadaSambar, alt: 'Idli and vada with hot sambar and coconut chutney' },
-  { src: vadaPav, alt: 'Mumbai-style vada pav with spiced potato filling' },
-  { src: vadaPavChutney, alt: 'Vada pav with green chutney, dry garlic chutney and pickled onion' },
-  { src: friedRiceManchurian, alt: 'Spiced fried rice with vegetable manchurian gravy' },
+  photos.rajmaChawal,
+  photo(choleBhature, 'Chole bhature from the Tea Time kitchen, where Garam Dibba’s cooking began.', 'Chole bhature'),
+  photos.alooParatha,
+  photo(poha, 'Poha with peanuts, onion and coriander from the Tea Time kitchen.', 'Poha'),
+  photo(idliVadaSambar, 'Idli and vada with sambar and coconut chutney from the Tea Time kitchen.', 'Idli vada sambar'),
+  photo(vadaPav, 'Mumbai-style vada pav with spiced potato filling from the Tea Time kitchen.', 'Vada pav'),
+  photo(vadaPavChutneys, 'Vada pav with green chutney, dry garlic chutney and pickled onion, from the Tea Time kitchen.', 'Vada pav and chutneys'),
+  photo(friedRiceManchurian, 'Vegetable fried rice with manchurian gravy from the Tea Time kitchen.', 'Fried rice manchurian'),
 ]
+
+export const instagramPhotos = [
+  photos.everydayDabba,
+  photos.dinnerPavBhaji,
+  photo(hotAndSourPaneer, '', 'Hot & Sour Paneer Bowl'),
+  photos.dinnerPaneerBhurji,
+  photos.rajmaChawal,
+  photos.alooParatha,
+].map((item) => ({ ...item, alt: '' }))

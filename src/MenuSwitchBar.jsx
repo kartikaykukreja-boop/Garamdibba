@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 
 const sections = [
-  { id: 'protein-bowls', label: 'Protein Bowls', note: '8 bowls' },
-  { id: 'north-indian', label: 'North Indian Lunch', note: '2-week menu' },
+  { id: 'protein-bowls', label: 'Protein Bowls', note: '7 bowls' },
+  { id: 'north-indian', label: 'Lunch', note: '2-week menu' },
+  { id: 'dinner', label: 'Dinner', note: 'By 8 PM' },
 ]
 
-// Sticks under the site header while either menu is on screen and marks the one being read.
+// Sticks under the site header while any menu is on screen and marks the one being read.
 export default function MenuSwitchBar() {
   const [active, setActive] = useState(sections[0].id)
 
@@ -30,7 +31,7 @@ export default function MenuSwitchBar() {
   return (
     <nav className="menu-switch" aria-label="Switch menu">
       <div className="shell menu-switch-inner">
-        <span className="menu-switch-label">Two menus</span>
+        <span className="menu-switch-label">The menus</span>
         <div className="menu-switch-pills">
           {sections.map(({ id, label, note }) => (
             <a

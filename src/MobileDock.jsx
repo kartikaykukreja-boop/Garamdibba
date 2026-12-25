@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarDays, Home, MessageCircle, Utensils } from 'lucide-react'
+import { CalendarDays, Home, MessageCircle, Moon, Utensils } from 'lucide-react'
 import { whatsappHref } from './siteData.js'
 
 const items = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/menu', label: 'Menu', icon: Utensils },
+  { href: '/dinner', label: 'Dinner', icon: Moon },
   { href: '/meal-plans', label: 'Plans', icon: CalendarDays },
 ]
 
@@ -33,6 +34,7 @@ export default function MobileDock() {
         href={whatsappHref()}
         target="_blank"
         rel="noreferrer"
+        aria-label="Get the Garam Dibba menu on WhatsApp"
       >
         <MessageCircle aria-hidden="true" />
         <span>Order</span>
