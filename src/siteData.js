@@ -19,18 +19,18 @@ export function whatsappHref(message = 'Hi Garam Dibba! I would like to order a 
 export const DELIVERY_AREAS = []
 
 export const plans = [
-  { id: '1-day', name: '1-Day Plan', short: '1-Day', price: 180, boxes: 1, total: 180, note: 'Need a meal for today? Start here.' },
-  { id: '3-day', name: '3-Day Plan', short: '3-Day', price: 150, boxes: 3, total: 450, note: 'Try a few different meals.' },
-  { id: '1-week', name: '1-Week Plan', short: '1-Week', price: 135, boxes: 6, total: 810, note: 'Six boxes, Monday to Saturday.' },
-  { id: '2-week', name: '2-Week Plan', short: '2-Week', price: 130, boxes: 12, total: 1560, note: 'Planning a little further ahead.' },
-  { id: '4-week', name: '4-Week Plan', short: '4-Week', price: 120, boxes: 24, total: 2880, note: 'A longer-term tiffin routine.', best: true },
+  { id: '1-day', name: '1-Day Plan', short: '1-Day', price: 185, boxes: 1, total: 185, note: 'Need a meal for today? Start here.' },
+  { id: '3-day', name: '3-Day Plan', short: '3-Day', price: 155, boxes: 3, total: 465, note: 'Try a few different meals.' },
+  { id: '1-week', name: '1-Week Plan', short: '1-Week', price: 145, boxes: 6, total: 870, note: 'Six boxes, Monday to Saturday.' },
+  { id: '2-week', name: '2-Week Plan', short: '2-Week', price: 140, boxes: 12, total: 1680, note: 'Planning a little further ahead.' },
+  { id: '4-week', name: '4-Week Plan', short: '4-Week', price: 130, boxes: 24, total: 3120, note: 'A longer-term tiffin routine.', best: true },
 ]
 
 export const proteinBowlPlans = [
   { id: 'bowl-1-day', name: '1-Day Plan', short: '1 Day', price: 180, boxes: 1, total: 180, note: 'One protein bowl.' },
   { id: 'bowl-3-day', name: '3-Day Plan', short: '3 Days', price: 160, boxes: 3, total: 480, note: 'Three bowls across three delivery days.' },
   { id: 'bowl-1-week', name: '1-Week Plan', short: '1 Week', price: 145, boxes: 6, total: 870, note: 'Six bowls, Monday to Saturday.' },
-  { id: 'bowl-2-week', name: '2-Week Plan', short: '2 Weeks', price: 130, boxes: 12, total: 1560, note: 'Twelve bowls across two weeks.', best: true },
+  { id: 'bowl-2-week', name: '2-Week Plan', short: '2 Weeks', price: 135, boxes: 12, total: 1620, note: 'Twelve bowls across two weeks.', best: true },
 ]
 
 export const bowls = [
@@ -145,7 +145,7 @@ export const dehradunFaqs = [
   },
   {
     q: 'How much does Garam Dibba cost?',
-    a: 'Protein bowl plans run from ₹130 to ₹180 per box. The separate North Indian lunch plans run from ₹120 to ₹180 per box.',
+    a: 'Protein bowl plans run from ₹135 to ₹180 per bowl. The separate North Indian lunch plans run from ₹130 to ₹185 per box.',
   },
   {
     q: 'Do you offer daily tiffin?',
@@ -187,7 +187,7 @@ export const businessSchema = {
   email: CONTACT_EMAIL,
   image: `${SITE_URL}/bowls/paneer-lababdar.jpg`,
   servesCuisine: ['Indian', 'North Indian', 'Vegetarian'],
-  priceRange: '₹120–₹180 per box',
+  priceRange: '₹130–₹185 per box',
   address: {
     '@type': 'PostalAddress',
     addressLocality: 'Dehradun',
@@ -222,7 +222,7 @@ export const pageMeta = {
   '/meal-plans': {
     title: 'Tiffin Plans & Prices in Dehradun | Garam Dibba',
     description:
-      'Compare separate protein bowl and North Indian lunch plans in Dehradun, with delivery Monday to Saturday and protein bowl plans from ₹130 per box.',
+      'Compare separate protein bowl and North Indian lunch plans in Dehradun, with delivery Monday to Saturday and protein bowl plans from ₹135 per bowl.',
   },
   '/tiffin-delivery-dehradun': {
     title: 'Tiffin Delivery in Dehradun | Garam Dibba',
