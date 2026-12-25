@@ -63,7 +63,7 @@ export const SAME_DAY_CAP = null
 export const SUNDAY_CLOSED = true
 
 // ── Plans, credits and skips ────────────────────────────────────────────
-export const SINGLE_MEAL_PRICE = 180 // "You save" is measured against this.
+export const SINGLE_MEAL_PRICE = 180 // Used meals are re-priced at this on refunds. Keep in step with cancel_order() in supabase/.
 // TO CONFIRM: skips must be made by this time on the day before the meal.
 export const SKIP_CUTOFF = { daysBefore: 1, time: '21:00' }
 // TO CONFIRM: credits stay valid for the plan length plus 50%.

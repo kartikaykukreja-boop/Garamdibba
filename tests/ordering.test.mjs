@@ -12,8 +12,14 @@ const bowlDay = { menu: 'protein_bowl', planId: 'bowl-1-day', quantity: 1, meal:
 
 test('plan price comes from the catalogue, not the browser', () => {
   const q = quoteOrder({ ...dabbaWeek, price: 1, total: 1 })
-  assert.equal(q.mealsTotal, 840)
+  assert.equal(q.mealsTotal, 870)
   assert.equal(q.schedule.length, 6)
+})
+
+test('savings compare with the same menu’s single price and are never negative', () => {
+  assert.equal(quoteOrder({ ...dabbaWeek, planId: '1-day' }).savings, 0)
+  assert.equal(quoteOrder(dabbaWeek).savings, 185 * 6 - 870)
+  assert.equal(quoteOrder(bowlDay).savings, 0)
 })
 
 test('unknown plans, zero or negative quantities are rejected', () => {
@@ -26,9 +32,9 @@ test('unknown plans, zero or negative quantities are rejected', () => {
 test('basket: Dabba + Protein Bowl together, one payment', () => {
   const b = quoteBasket({ lines: [dabbaWeek, bowlDay], roadKm: 1.5 })
   assert.equal(b.problem, null)
-  assert.equal(b.mealsTotal, 840 + 180)
+  assert.equal(b.mealsTotal, 870 + 180)
   assert.equal(b.deliveryFee, 0)
-  assert.equal(b.total, 1020)
+  assert.equal(b.total, 1050)
 })
 
 test('basket: one fee per trip, and the weekly plan makes shared trips free', () => {

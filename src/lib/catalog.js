@@ -9,7 +9,6 @@ import {
   FREE_DELIVERY_MIN_MEALS,
   FREE_DELIVERY_ORDER_VALUE,
   MEALS,
-  SINGLE_MEAL_PRICE,
   deliveryFeeFor,
 } from './rules.js'
 
@@ -33,12 +32,15 @@ const BOWL_ALLERGENS = {
 // Every Everyday Dabba has curd (dairy) and rotis or paratha (gluten), except the pulao day.
 const dabbaAllergens = (main) => (/pulao/i.test(main) ? ['dairy'] : ['dairy', 'gluten'])
 
-const withMeta = (menu, list) =>
-  list.map((plan) => ({
+// "You save" compares each plan with buying the same menu's 1-day plan every day.
+const withMeta = (menu, list) => {
+  const singlePrice = list.find((plan) => plan.boxes === 1).price
+  return list.map((plan) => ({
     ...plan,
-    savings: SINGLE_MEAL_PRICE * plan.boxes - plan.total,
+    savings: singlePrice * plan.boxes - plan.total,
     tag: plan.best ? 'Best value' : menu === 'north_indian' && plan.id === '1-week' ? 'Most popular' : null,
   }))
+}
 
 export const MENUS = {
   north_indian: {

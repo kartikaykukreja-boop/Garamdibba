@@ -46,7 +46,7 @@ export default function HomePage() {
           </div>
           <div className="hero-meta" aria-label="Service highlights">
             <span><CalendarDays size={18} /> Monday–Saturday</span>
-            <span><IndianRupee size={18} /> From ₹125/box</span>
+            <span><IndianRupee size={18} /> From ₹130/box</span>
             <span><Sparkles size={18} /> 8 protein bowls</span>
           </div>
         </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
             </Link>
             <Link href="/meal-plans#plans">
               <Utensils aria-hidden="true" />
-              <span><strong>North Indian plans</strong><small>From ₹125 per box</small></span>
+              <span><strong>North Indian plans</strong><small>From ₹130 per box</small></span>
               <ArrowRight aria-hidden="true" />
             </Link>
           </div>
