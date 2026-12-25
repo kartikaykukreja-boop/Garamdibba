@@ -15,7 +15,7 @@ import dinnerPaneerBhurji from '../public/images/garam-dibba-dinner-paneer-bhurj
 import kitchenTeam from '../public/images/garam-dibba-kitchen-team-dehradun.webp'
 import tiffinDelivery from '../public/images/garam-dibba-tiffin-delivery-dehradun.webp'
 import founder from '../public/images/garam-dibba-co-founder-pooja.webp'
-import founderWide from '../public/images/garam-dibba-co-founder-pooja-wide.webp'
+import founderWide from '../public/images/garam-dibba-co-founder-pooja-kukreja.webp'
 import tiffinArt from '../public/images/garam-dibba-hand-drawn-tiffin-illustration.webp'
 import whatsappQr from '../public/images/garam-dibba-whatsapp-menu-qr.png'
 import rajmaChawal from '../public/images/garam-dibba-rajma-chawal-lunch-tiffin.webp'
@@ -48,7 +48,7 @@ export const photos = {
   kitchenTeam: photo(kitchenTeam, 'Garam Dibba kitchen team member smiling with a freshly packed veg tiffin in Dehradun.'),
   tiffinDelivery: photo(tiffinDelivery, 'Packed Garam Dibba tiffin box in its red sleeve, ready for delivery in Dehradun.'),
   founder: photo(founder, 'Pooja Kukreja, co-founder of Garam Dibba, smiling with a cup of tea.'),
-  founderWide: photo(founderWide, 'Pooja Kukreja, co-founder of Garam Dibba, smiling with a cup of tea.'),
+  founderWide: photo(founderWide, 'Pooja Kukreja, co-founder of Garam Dibba, smiling in a peach saree with a glass of tea.'),
   tiffinArt: photo(tiffinArt, 'Hand-drawn illustration of Garam Dibba tiffin boxes.'),
   whatsappQr: photo(whatsappQr, 'QR code to get the Garam Dibba menu on WhatsApp.'),
   rajmaChawal: photo(rajmaChawal, 'Rajma chawal, a homestyle North Indian lunch from the Garam Dibba tiffin menu.', 'Rajma chawal'),

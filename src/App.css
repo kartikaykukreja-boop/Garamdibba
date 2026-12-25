@@ -3112,6 +3112,14 @@ figcaption {
   }
 }
 
+/* Breaks the headline as in the banner design: "homestyle veg / tiffin in Dehradun". */
+@media (min-width: 769px) {
+  .home-hero h1 {
+    max-width: 9.6em;
+    text-wrap: balance;
+  }
+}
+
 /* The phone photo is dark at the top, so the headline sits there and the button at the bottom. */
 @media (max-width: 768px) {
   .home-hero picture img {

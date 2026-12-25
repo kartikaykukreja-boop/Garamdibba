@@ -538,7 +538,7 @@ export const pageMeta = {
     title: 'The Person Behind Garam Dibba | Our Story',
     description:
       'Garam Dibba started with a mother wondering what her children would eat away from home. Meet Pooja Kukreja, the co-founder who runs the kitchen.',
-    images: ['/images/garam-dibba-co-founder-pooja-wide.webp', '/images/garam-dibba-kitchen-team-dehradun.webp'],
+    images: ['/images/garam-dibba-co-founder-pooja-kukreja.webp', '/images/garam-dibba-kitchen-team-dehradun.webp'],
   },
   '/contact': {
     title: 'Contact Garam Dibba | Tiffin Service in Dehradun',
