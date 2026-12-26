@@ -10,24 +10,25 @@ import { EVENTS, logEvent } from '../../../../lib/securityLog.js'
 // re-checked against our stored order; repeats and retries are harmless because orders
 // only move from pending_payment to confirmed once.
 const MAX_BODY_BYTES = 256 * 1024
+const fail = (status, error) => Response.json({ ok: false, error }, { status })
 const HANDLED = new Set(['payment.captured', 'order.paid'])
 
 export async function POST(request) {
   const declared = Number(request.headers.get('content-length') ?? 0)
-  if (declared > MAX_BODY_BYTES) return new Response('Payload too large', { status: 413 })
+  if (declared > MAX_BODY_BYTES) return fail(413, 'payload_too_large')
   const rawBody = await request.text()
-  if (rawBody.length > MAX_BODY_BYTES) return new Response('Payload too large', { status: 413 })
+  if (rawBody.length > MAX_BODY_BYTES) return fail(413, 'payload_too_large')
 
   if (!verifyWebhookSignature(rawBody, request.headers.get('x-razorpay-signature'))) {
     await logEvent(EVENTS.WEBHOOK_SIGNATURE_INVALID, { detail: { bytes: rawBody.length } })
-    return new Response('Invalid signature', { status: 400 })
+    return fail(400, 'invalid_signature')
   }
 
   let event
   try {
     event = JSON.parse(rawBody)
   } catch {
-    return new Response('Bad JSON', { status: 400 })
+    return fail(400, 'bad_json')
   }
 
   // Unknown events are acknowledged and ignored, so Razorpay doesn't keep retrying them.
@@ -44,6 +45,6 @@ export async function POST(request) {
     return Response.json({ ok: true, result: result.error ? 'rejected' : result.already ? 'duplicate' : result.kind })
   } catch (error) {
     console.error('Razorpay webhook failed', error)
-    return new Response('Retry later', { status: 500 })
+    return fail(500, 'retry_later')
   }
 }

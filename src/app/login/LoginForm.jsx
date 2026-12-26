@@ -24,7 +24,7 @@ export default function LoginForm({ next: nextRaw, onSignedIn }) {
       options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     })
     setBusy(false)
-    if (sendError) setError(sendError.message)
+    if (sendError) setError(sendError.status === 429 ? 'Too many tries. Please wait a few minutes, then ask for a new code.' : 'We couldn’t send the code. Check the email address and try again.')
     else setStep('code')
   }
 

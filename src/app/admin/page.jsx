@@ -563,11 +563,18 @@ async function CompaniesTab({ admin }) {
 }
 
 async function UsersTab({ admin, query, riders, myId }) {
-  const q = query.trim().replace(/[%,()]/g, '')
-  const { data: found } = q
-    ? await admin.from('profiles').select('id, email, full_name, phone, role').or(`email.ilike.%${q}%,full_name.ilike.%${q}%,phone.ilike.%${q}%`).limit(25)
-    : { data: [] }
-  const rows = q ? found ?? [] : riders
+  const q = query.trim().slice(0, 80)
+  let rows = riders
+  if (q) {
+    // One search per column: the typed text is only ever a value, never part of the filter.
+    const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+    const results = await Promise.all(
+      ['email', 'full_name', 'phone'].map((column) =>
+        admin.from('profiles').select('id, email, full_name, phone, role').ilike(column, pattern).limit(25),
+      ),
+    )
+    rows = [...new Map(results.flatMap((r) => r.data ?? []).map((p) => [p.id, p])).values()].slice(0, 25)
+  }
 
   return (
     <section className="app-card">

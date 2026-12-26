@@ -455,9 +455,9 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
         },
         onFailure: (message) => setError(`${message} You can try again, or pick another UPI app or card.`),
       })
-    } catch (loadError) {
+    } catch {
       setBusy(false)
-      setError(loadError.message)
+      setError('We couldn’t open the payment window. Check your internet connection and try again.')
     }
   }
 

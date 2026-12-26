@@ -24,7 +24,7 @@ export default function MfaPanel({ hasFactor, next }) {
     }
     const { data, error: enrolError } = await mfa.enroll({ factorType: 'totp', friendlyName: `Garam Dibba ${Date.now()}` })
     setBusy(false)
-    if (enrolError) return setError(enrolError.message)
+    if (enrolError) return setError('We couldn’t start the set-up. Refresh the page and try again.')
     setEnrol({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
   }
 

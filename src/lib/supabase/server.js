@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { cookieOptions } from './cookieOptions.js'
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -13,6 +14,7 @@ export function supabaseConfigured() {
 export async function createClient() {
   const cookieStore = await cookies()
   return createServerClient(URL, PUBLISHABLE_KEY, {
+    cookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {

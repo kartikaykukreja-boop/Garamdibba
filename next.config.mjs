@@ -41,7 +41,7 @@ const securityHeaders = [
   ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]),
 ]
 
-const NO_THIRD_PARTY = ['/admin/:path*', '/rider/:path*', '/account/:path*', '/orders/:path*', '/company/:path*']
+const NO_THIRD_PARTY = ['/admin/:path*', '/rider/:path*', '/account/:path*', '/orders/:path*', '/company/:path*', '/login']
 const strictScripts = `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://checkout.razorpay.com https://*.razorpay.com`
 
 const PRIVATE = ['/admin/:path*', '/account/:path*', '/orders/:path*', '/order/:path*', '/rider/:path*', '/company/:path*', '/login', '/auth/:path*', '/api/:path*']

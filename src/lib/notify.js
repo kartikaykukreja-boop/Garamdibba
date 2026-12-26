@@ -13,8 +13,8 @@ const TEMPLATES = {
 }
 
 async function send(phone, text) {
-  // Provider not connected yet.
-  console.info(`[notify] → ${phone ? `+91${phone}` : 'unknown'}: ${text}`)
+  // Provider not connected yet. Never log full phone numbers or the message.
+  console.info(`[notify] not sent (no provider): …${String(phone ?? '').slice(-2)}, ${text.length} characters`)
 }
 
 export async function notify(event, { phone, ...data }) {

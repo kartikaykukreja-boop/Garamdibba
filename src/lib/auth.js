@@ -10,7 +10,11 @@ import { createAdminClient, createClient, supabaseConfigured } from './supabase/
 import { EVENTS, logEvent } from './securityLog.js'
 
 // Set ADMIN_MFA_REQUIRED=false only for local development.
-export const ADMIN_MFA_REQUIRED = process.env.ADMIN_MFA_REQUIRED !== 'false'
+// Ignored in production builds, so a stray setting can't switch 2-step login off.
+export const ADMIN_MFA_REQUIRED = process.env.NODE_ENV === 'production' || process.env.ADMIN_MFA_REQUIRED !== 'false'
+
+// Admins enter a fresh authenticator code at least this often.
+const ADMIN_SESSION_SECONDS = 12 * 60 * 60
 
 const adminEmails = () =>
   (process.env.ADMIN_EMAILS || '')
@@ -60,11 +64,14 @@ export async function getSession() {
   }
 
   let aal = 'aal1'
+  let recentCode = false
   if (profile.role === 'admin') {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
     aal = data?.currentLevel ?? 'aal1'
+    const codeAt = Math.max(0, ...(data?.currentAuthenticationMethods ?? []).filter((m) => m.method === 'totp').map((m) => m.timestamp))
+    recentCode = Date.now() / 1000 - codeAt < ADMIN_SESSION_SECONDS
   }
-  const isAdmin = profile.role === 'admin' && (!ADMIN_MFA_REQUIRED || aal === 'aal2')
+  const isAdmin = profile.role === 'admin' && (!ADMIN_MFA_REQUIRED || (aal === 'aal2' && recentCode))
 
   return { user, profile, aal, isAdmin, needsMfa: profile.role === 'admin' && !isAdmin }
 }
@@ -101,7 +108,8 @@ export async function requireHr(nextPath = '/company') {
 export async function actionSession() {
   try {
     return await getSession()
-  } catch {
+  } catch (error) {
+    console.error('actionSession failed', error)
     return null
   }
 }
