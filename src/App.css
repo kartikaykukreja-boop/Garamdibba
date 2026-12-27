@@ -3114,6 +3114,18 @@ figcaption {
 
 /* Breaks the headline as in the banner design: "homestyle veg / tiffin in Dehradun". */
 @media (min-width: 769px) {
+  /* The whole 16:9 photo always shows top to bottom; on wide screens its left edge fades into the background. */
+  .home-hero {
+    background: #120e09;
+  }
+
+  .home-hero picture {
+    left: auto;
+    aspect-ratio: 16 / 9;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 22%);
+    mask-image: linear-gradient(to right, transparent, #000 22%);
+  }
+
   .home-hero h1 {
     max-width: 9.6em;
     text-wrap: balance;
