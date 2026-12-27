@@ -21,21 +21,18 @@ export async function loadExtras(admin) {
 }
 
 // Boxes already booked per slot for a date and meal, plus today's same-day orders.
+// Slot capacity counts stops for the rider: different meals from one basket are one stop.
+export const countDrops = (rows) => new Set(rows.map((row) => row.order?.checkout_id ?? row.order_id)).size
 const BOOKED = ['scheduled', 'preparing', 'out_for_delivery', 'delivered']
 export async function slotLoad(admin, date, meal) {
   const { data } = await admin
     .from('deliveries')
-    .select('slot, quantity')
+    .select('slot, quantity, order_id, order:orders(checkout_id)')
     .eq('delivery_date', date)
     .eq('meal', meal)
     .in('status', BOOKED)
-  const bySlot = {}
-  let total = 0
-  for (const row of data ?? []) {
-    bySlot[row.slot] = (bySlot[row.slot] ?? 0) + 1
-    total += row.quantity
-  }
-  return { bySlot, total }
+  const bySlot = Object.fromEntries(Object.entries(Object.groupBy(data ?? [], (row) => row.slot)).map(([slot, rows]) => [slot, countDrops(rows)]))
+  return { bySlot, total: (data ?? []).reduce((sum, row) => sum + row.quantity, 0) }
 }
 
 // Same-day boxes ordered today for today's meal (counts toward SAME_DAY_CAP).

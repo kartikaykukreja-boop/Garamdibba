@@ -125,7 +125,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
   const backTo = `/admin?tab=deliveries&date=${date}&meal=${meal}`
   let query = admin
     .from('deliveries')
-    .select('id, status, item_name, quantity, rider_id, meal, slot, kind, extras, proof_path, proof_distance_m, handoff_result, delivered_at, order:orders(id, order_number, customer_name, customer_phone, address_line, address_landmark, distance_km, delivery_note, delivery_contact, handoff, allergies, allergy_other, preferences, payment_method)')
+    .select('id, status, item_name, quantity, rider_id, meal, slot, kind, extras, proof_path, proof_distance_m, handoff_result, delivered_at, order:orders(id, checkout_id, order_number, customer_name, customer_phone, address_line, address_landmark, distance_km, delivery_note, delivery_contact, handoff, allergies, allergy_other, preferences, payment_method)')
     .eq('delivery_date', date)
     .order('slot')
   if (meal !== 'all') query = query.eq('meal', meal)
@@ -138,9 +138,9 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
   const bySlot = new Map()
   for (const d of cooking) {
     const key = `${d.meal}|${d.slot ?? ''}`
-    if (!bySlot.has(key)) bySlot.set(key, { meal: d.meal, slot: d.slot, drops: 0, items: new Map(), allergies: 0 })
+    if (!bySlot.has(key)) bySlot.set(key, { meal: d.meal, slot: d.slot, stops: new Set(), items: new Map(), allergies: 0 })
     const row = bySlot.get(key)
-    row.drops += 1
+    row.stops.add(d.order.checkout_id ?? d.order.id) // one basket is one stop
     row.items.set(d.item_name, (row.items.get(d.item_name) ?? 0) + d.quantity)
     if (d.order.allergies?.length) row.allergies += 1
   }
@@ -189,7 +189,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                 <div key={`${row.meal}${row.slot}`} className="slot-count">
                   <p>
                     <strong>{MEALS[row.meal]?.label} · {slotLabel(row.meal, row.slot) || 'No slot'}</strong>
-                    <span className={row.drops >= SLOT_CAPACITY ? 'app-danger' : 'app-muted'}>{row.drops}/{SLOT_CAPACITY} drops</span>
+                    <span className={row.stops.size >= SLOT_CAPACITY ? 'app-danger' : 'app-muted'}>{row.stops.size}/{SLOT_CAPACITY} drops</span>
                   </p>
                   <ul className="prep-list">
                     {[...row.items].sort((a, b) => b[1] - a[1]).map(([item, qty]) => (

@@ -61,10 +61,17 @@ export const MENUS = {
 }
 export const MENU_ORDER = ['north_indian', 'protein_bowl']
 
+// A ₹10 item for trying a real payment end to end. No food, no delivery fee, never part of a plan.
+// Only offered (and only accepted by the server) outside the live website: see testItemEnabled().
+export const TEST_ITEM = { slug: 'payment-test', name: 'Payment test (no food)', price: 10 }
+export const isTestItem = (item) => item?.bowlSlug === TEST_ITEM.slug
+const TEST_PLAN = { id: TEST_ITEM.slug, term: '1-day', name: 'Payment test', boxes: 1, price: TEST_ITEM.price, total: TEST_ITEM.price, savings: 0, tag: null }
+
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-export const findPlan = (menuId, planId) => MENUS[menuId]?.plans.find((plan) => plan.id === planId) ?? null
-export const findBowl = (slug) => bowls.find((bowl) => bowl.slug === slug) ?? null
+export const findPlan = (menuId, planId) =>
+  menuId === 'protein_bowl' && planId === TEST_PLAN.id ? TEST_PLAN : MENUS[menuId]?.plans.find((plan) => plan.id === planId) ?? null
+export const findBowl = (slug) => slug === TEST_ITEM.slug ? TEST_ITEM : bowls.find((bowl) => bowl.slug === slug) ?? null
 export const bowlAllergens = (slug) => BOWL_ALLERGENS[slug] ?? []
 
 function northIndianWeek(ymd) {
@@ -144,6 +151,8 @@ export function quoteOrder({
   if (!plan || !MEALS[meal] || !startDate) return null
   const qty = Math.trunc(Number(quantity))
   if (!Number.isFinite(qty) || qty < 1 || qty > 20) return null
+  // The test price only ever goes with the test item, and the other way round.
+  if ((planId === TEST_ITEM.slug) !== (bowlSlug === TEST_ITEM.slug)) return null
   const bowl = menu === 'protein_bowl' ? findBowl(bowlSlug) : null
   const days = plan.boxes === 1 ? [0, 1, 2, 3, 4, 5, 6] : (weekdays?.length ? weekdays : [1, 2, 3, 4, 5, 6])
 

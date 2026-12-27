@@ -2,12 +2,13 @@
 
 import { actionSession } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
-import { MENUS } from '../../lib/catalog.js'
+import { MENUS, TEST_ITEM, isTestItem } from '../../lib/catalog.js'
+import { testItemEnabled } from '../../lib/config.js'
 import { MAX_LINES, lineLabel, quoteBasket } from '../../lib/basket.js'
 import { canOrderFor, isValidYmd, todayIST } from '../../lib/dates.js'
 import { isValidPoint } from '../../lib/geo.js'
 import { roadDistance } from '../../lib/distance.js'
-import { loadClosedDates, loadExtras, sameDayBoxes, slotLoad } from '../../lib/orderData.js'
+import { countDrops, loadClosedDates, loadExtras, sameDayBoxes, slotLoad } from '../../lib/orderData.js'
 import { slotAllowed } from '../../lib/slots.js'
 import {
   ALLERGENS,
@@ -134,6 +135,8 @@ export async function createOrder(input) {
   }))
   if (lines.some((l) => !l.menu || !l.meal || !l.startDate)) return { error: 'Please finish choosing your meal, date and slot.' }
 
+  if (!testItemEnabled() && lines.some((l) => isTestItem(l) || l.planId === TEST_ITEM.slug)) return { error: 'That item isn’t available. Please remove it from your basket.' }
+
   // Location and road distance (reuse the saved distance when the pin hasn't moved).
   const point = { lat: Number(input.lat), lng: Number(input.lng) }
   if (!isValidPoint(point)) return { error: 'Please set your delivery location on the map.' }
@@ -174,6 +177,13 @@ export async function createOrder(input) {
   }
 
   // Cutoffs, slot rules and capacity for every line.
+  const sameDaySoFar = {}
+  const loads = new Map() // most baskets share one date, meal and slot: look each up once
+  const loadFor = async (date, meal) => {
+    const key = `${date}|${meal}`
+    if (!loads.has(key)) loads.set(key, await slotLoad(admin, date, meal))
+    return loads.get(key)
+  }
   for (const line of basket.lines) {
     const q = line.quote
     const first = q.schedule[0].date
@@ -181,23 +191,23 @@ export async function createOrder(input) {
     if (!canOrderFor(first, line.meal, new Date(), closed)) {
       return { error: `${label}: orders for ${MEALS[line.meal].label.toLowerCase()} on that day have closed. Please pick a later date.` }
     }
-    const firstLoad = await slotLoad(admin, first, line.meal)
+    const firstLoad = await loadFor(first, line.meal)
     if (!slotAllowed({ meal: line.meal, date: first, roadKm, load: firstLoad }, line.slot)) {
       return { error: `${label}: that delivery slot isn’t available any more. Please pick another slot.` }
     }
     const { data: booked } = await admin
       .from('deliveries')
-      .select('delivery_date')
+      .select('delivery_date, order_id, order:orders(checkout_id)')
       .in('delivery_date', q.schedule.map((s) => s.date))
       .eq('meal', line.meal)
       .eq('slot', line.slot)
       .in('status', ['scheduled', 'preparing', 'out_for_delivery', 'delivered'])
-    const perDate = {}
-    for (const row of booked ?? []) perDate[row.delivery_date] = (perDate[row.delivery_date] ?? 0) + 1
-    const fullDate = q.schedule.find((s) => (perDate[s.date] ?? 0) >= SLOT_CAPACITY)
+    const perDate = Object.groupBy(booked ?? [], (row) => row.delivery_date)
+    const fullDate = q.schedule.find((s) => countDrops(perDate[s.date] ?? []) >= SLOT_CAPACITY)
     if (fullDate) return { error: `${label}: the ${slotLabel(line.meal, line.slot)} slot is full on ${fullDate.date}. Please pick another slot.` }
     if (SAME_DAY_CAP != null && first === todayIST() && q.plan.boxes === 1) {
-      if ((await sameDayBoxes(admin, line.meal)) + q.quantity > SAME_DAY_CAP) {
+      sameDaySoFar[line.meal] = (sameDaySoFar[line.meal] ?? (await sameDayBoxes(admin, line.meal))) + q.quantity
+      if (sameDaySoFar[line.meal] > SAME_DAY_CAP) {
         return { error: `Sold out for today’s ${MEALS[line.meal].label.toLowerCase()}. Please order for the next meal or tomorrow.` }
       }
     }
