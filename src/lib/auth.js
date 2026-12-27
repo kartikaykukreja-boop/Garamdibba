@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { createAdminClient, createClient, supabaseConfigured } from './supabase/server.js'
 import { EVENTS, logEvent } from './securityLog.js'
+import { isAdminEmail } from './adminEmails.js'
 
 // Set ADMIN_MFA_REQUIRED=false only for local development.
 // Ignored in production builds, so a stray setting can't switch 2-step login off.
@@ -15,12 +16,6 @@ export const ADMIN_MFA_REQUIRED = process.env.NODE_ENV === 'production' || proce
 
 // Admins enter a fresh authenticator code at least this often.
 const ADMIN_SESSION_SECONDS = 12 * 60 * 60
-
-const adminEmails = () =>
-  (process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
 
 /**
  * Returns { user, profile, aal, isAdmin, needsMfa } or null.
@@ -50,13 +45,13 @@ export async function getSession() {
     profile = { id: user.id, email: user.email, role: 'customer', company: null }
   }
 
-  // Trusted provisioning: emails in the ADMIN_EMAILS server variable become admins once
+  // Trusted provisioning: @garamdibba.com emails (and any in ADMIN_EMAILS) become admins once
   // they have signed in with a confirmed email. They still need 2-step login to act as admin.
   if (
     profile.role !== 'admin' &&
     user.email &&
     user.email_confirmed_at &&
-    adminEmails().includes(user.email.toLowerCase())
+    isAdminEmail(user.email)
   ) {
     await admin.from('profiles').update({ role: 'admin' }).eq('id', user.id)
     profile.role = 'admin'
@@ -65,13 +60,18 @@ export async function getSession() {
 
   let aal = 'aal1'
   let recentCode = false
+  let usedPassword = false
   if (profile.role === 'admin') {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
     aal = data?.currentLevel ?? 'aal1'
-    const codeAt = Math.max(0, ...(data?.currentAuthenticationMethods ?? []).filter((m) => m.method === 'totp').map((m) => m.timestamp))
+    const methods = data?.currentAuthenticationMethods ?? []
+    // Admins sign in with an emailed code, which proves they own the inbox. The site has no passwords,
+    // so a password session means someone registered a staff address through the public API.
+    usedPassword = methods.some((m) => m.method === 'password')
+    const codeAt = Math.max(0, ...methods.filter((m) => m.method === 'totp').map((m) => m.timestamp))
     recentCode = Date.now() / 1000 - codeAt < ADMIN_SESSION_SECONDS
   }
-  const isAdmin = profile.role === 'admin' && (!ADMIN_MFA_REQUIRED || (aal === 'aal2' && recentCode))
+  const isAdmin = profile.role === 'admin' && !usedPassword && (!ADMIN_MFA_REQUIRED || (aal === 'aal2' && recentCode))
 
   return { user, profile, aal, isAdmin, needsMfa: profile.role === 'admin' && !isAdmin }
 }

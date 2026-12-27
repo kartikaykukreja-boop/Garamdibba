@@ -579,7 +579,7 @@ async function UsersTab({ admin, query, riders, myId }) {
   return (
     <section className="app-card">
       <h2 className="app-subtitle">Users & riders</h2>
-      <p className="app-muted">To add a rider: ask them to sign in once on this website, then search their email here and set the role to Rider. Admin emails in ADMIN_EMAILS become admins automatically when they sign in.</p>
+      <p className="app-muted">To add a rider: ask them to sign in once on this website, then search their email here and set the role to Rider. Everyone who signs in with an @garamdibba.com email becomes an admin automatically.</p>
       <form method="get" className="app-inline-form">
         <input type="hidden" name="tab" value="users" />
         <input name="q" defaultValue={query} placeholder="Search email, name or phone" aria-label="Search users" />
