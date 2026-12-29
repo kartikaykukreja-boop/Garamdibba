@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { DAY_NAMES, calorieSplit, nutritionData, todayKey, weekName } from './nutrition.js'
+import { DAY_NAMES, calorieSplit, todayKey, weekName } from './nutrition.js'
+import { approximatePortion, nutritionData } from './nutritionData.js'
 
 const { boxes, bowls, items, menuCycle } = nutritionData
 const dinnerDate = new Date(`${menuCycle.dinnerStarts}T00:00:00Z`)
@@ -57,7 +58,7 @@ function NutritionCard({ entry, isToday }) {
           <ul className="nutrition-items">
             {entry.items.map((key) => (
               <li key={key}>
-                <span>{items[key].name}<small>{items[key].portion}</small></span>
+                <span>{items[key].name}<small>{approximatePortion(items[key].portion)}</small></span>
                 <span>~{items[key].nutrition.kcal} kcal<small>~{items[key].nutrition.protein} g protein</small></span>
               </li>
             ))}
@@ -72,8 +73,9 @@ function NutritionCard({ entry, isToday }) {
 // Every card is always in the page, so search engines can read the full menu.
 // `serverKey` is what the server picked as today's meal; the browser then corrects it to the minute.
 export default function NutritionExplorer({ serverKey }) {
-  const [todayMeal, todayWeek, today, dinnerStarted] =
+  const [todayMeal, todayWeek, today, dinnerStatus] =
     useSyncExternalStore(subscribe, currentKey, () => serverKey).split('|')
+  const dinnerStarted = dinnerStatus === 'yes'
   const [pickedMeal, setMeal] = useState(null)
   const [pickedWeek, setWeek] = useState(null)
   const meal = pickedMeal ?? todayMeal
@@ -84,7 +86,7 @@ export default function NutritionExplorer({ serverKey }) {
       id: `${m}-${w}`,
       entries: boxes[m].filter((box) => box.week === w),
       visible: meal === m && week === w,
-      hasToday: w === todayWeek && (m === 'lunch' || Boolean(dinnerStarted)),
+      hasToday: w === todayWeek && (m === 'lunch' || dinnerStarted),
     }))),
     { id: 'bowls', entries: bowls, visible: meal === 'bowls', hasToday: true },
   ]

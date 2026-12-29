@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { bowlProteinRange } from './nutritionData.js'
 import {
   ArrowRight,
   CalendarDays,
@@ -124,9 +125,9 @@ export function BowlCards() {
             />
             <span className="bowl-style">{bowl.style}</span>
             {bowl.onRequest && <span className="bowl-on-request">On request</span>}
-            {bowl.protein && (
+            {bowl.nutrition && (
               <span className="protein-badge">
-                <strong>~{bowl.protein}g</strong>
+                <strong>~{bowl.nutrition.protein}g</strong>
                 <small>Protein</small>
                 <small>approx.</small>
               </span>
@@ -373,7 +374,7 @@ export function ProteinBowlProgram({ showPlans = true }) {
           <h3>6-Bowl Weekly Rotation</h3>
           <p>One bowl each day from Monday to Saturday. Sunday is off.</p>
         </div>
-        <span className="rotation-badge">~26–30g protein (approx.)</span>
+        <span className="rotation-badge">{bowlProteinRange().map((grams) => `~${grams}`).join('–')}g protein (approx.)</span>
       </div>
 
       <ol className="rotation-grid">
