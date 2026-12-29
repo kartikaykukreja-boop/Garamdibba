@@ -7,6 +7,7 @@ import {
   Eyebrow,
   FaqSection,
   HowSteps,
+  NutritionLink,
   OffersSection,
   OrderButton,
   PageHero,
@@ -38,6 +39,7 @@ export default function MealPlansPage() {
           Lunch, dinner, a combo of both, or protein bowls. Pick a plan for each, delivered Monday to
           Saturday.
         </p>
+        <p><NutritionLink className="hero-pdf-link" /></p>
       </PageHero>
 
       <ComboSection />

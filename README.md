@@ -12,6 +12,7 @@ all photos go through `next/image` (resized, served as AVIF/WebP, blur placehold
 - `/` Home: Dehradun intro, protein bowls, meal plans, the person behind Garam Dibba
 - `/tiffin-service-dehradun`: main local SEO page with FAQs
 - `/menu`: protein bowls and the Week 1 / Week 2 North Indian menu
+- `/nutrition`: estimated nutrition per box and bowl. Every figure comes from `public/gd-nutrition-data.json`
 - `/meal-plans`: prices and daily / weekly / monthly plans
 - `/tiffin-delivery-dehradun`, `/vegetarian-tiffin-dehradun`, `/healthy-tiffin-dehradun`
 - `/about`, `/contact`

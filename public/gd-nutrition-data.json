@@ -1,0 +1,1317 @@
+{
+ "version": "2026-12-16-v2",
+ "brand": "Garam Dibba",
+ "isEstimate": true,
+ "disclaimer": "These are estimates, not lab results. Home cooking varies a little day to day, and seasonal vegetables change, so treat each number as roughly ±15%. Not medical or dietary advice.",
+ "units": {
+  "kcal": "kcal",
+  "protein": "g",
+  "carbs": "g (includes fibre)",
+  "fat": "g",
+  "fibre": "g",
+  "iron": "mg",
+  "calcium": "mg"
+ },
+ "menuCycle": {
+  "weeks": [
+   "W1",
+   "W2"
+  ],
+  "days": [
+   "Mon",
+   "Tue",
+   "Wed",
+   "Thu",
+   "Fri",
+   "Sat"
+  ],
+  "dinnerStarts": "2027-01-01"
+ },
+ "boxes": {
+  "lunch": [
+   {
+    "id": "lunch-w1-mon",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Mon",
+    "title": "Dal Tadka",
+    "items": [
+     "dal_tadka",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 715,
+     "protein": 29,
+     "carbs": 121,
+     "fat": 16,
+     "fibre": 19,
+     "iron": 6.5,
+     "calcium": 240
+    }
+   },
+   {
+    "id": "lunch-w1-tue",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Tue",
+    "title": "Chole",
+    "items": [
+     "chole",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 770,
+     "protein": 30,
+     "carbs": 128,
+     "fat": 19,
+     "fibre": 22,
+     "iron": 7.3,
+     "calcium": 260
+    }
+   },
+   {
+    "id": "lunch-w1-wed",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Wed",
+    "title": "Rajma",
+    "items": [
+     "rajma",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 760,
+     "protein": 31,
+     "carbs": 128,
+     "fat": 17,
+     "fibre": 21,
+     "iron": 7.6,
+     "calcium": 250
+    }
+   },
+   {
+    "id": "lunch-w1-thu",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Thu",
+    "title": "Kadhi · Dal",
+    "items": [
+     "kadhi",
+     "dal_small",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 795,
+     "protein": 31,
+     "carbs": 124,
+     "fat": 22,
+     "fibre": 18,
+     "iron": 6.3,
+     "calcium": 335
+    }
+   },
+   {
+    "id": "lunch-w1-fri",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Fri",
+    "title": "Makhani Dal · Paneer",
+    "items": [
+     "dal_makhani",
+     "paneer_side",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 880,
+     "protein": 38,
+     "carbs": 123,
+     "fat": 29,
+     "fibre": 21,
+     "iron": 7.3,
+     "calcium": 460
+    }
+   },
+   {
+    "id": "lunch-w1-sat",
+    "meal": "lunch",
+    "week": "W1",
+    "day": "Sat",
+    "title": "Black Chana",
+    "items": [
+     "black_chana",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 770,
+     "protein": 30,
+     "carbs": 127,
+     "fat": 18,
+     "fibre": 22,
+     "iron": 7.6,
+     "calcium": 280
+    }
+   },
+   {
+    "id": "lunch-w2-mon",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Mon",
+    "title": "Dal Tadka",
+    "items": [
+     "dal_tadka",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 715,
+     "protein": 29,
+     "carbs": 121,
+     "fat": 16,
+     "fibre": 19,
+     "iron": 6.5,
+     "calcium": 240
+    }
+   },
+   {
+    "id": "lunch-w2-tue",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Tue",
+    "title": "Bhindi",
+    "items": [
+     "bhindi",
+     "seasonal",
+     "roti3",
+     "raita",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 520,
+     "protein": 20,
+     "carbs": 78,
+     "fat": 18,
+     "fibre": 18,
+     "iron": 5.0,
+     "calcium": 330
+    }
+   },
+   {
+    "id": "lunch-w2-wed",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Wed",
+    "title": "Veg Pulao",
+    "items": [
+     "veg_pulao",
+     "drysabzi",
+     "raita",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 515,
+     "protein": 15,
+     "carbs": 79,
+     "fat": 16,
+     "fibre": 8,
+     "iron": 2.6,
+     "calcium": 195
+    }
+   },
+   {
+    "id": "lunch-w2-thu",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Thu",
+    "title": "Aloo Paratha",
+    "items": [
+     "aloo_paratha",
+     "drysabzi",
+     "curd",
+     "chutney",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 610,
+     "protein": 21,
+     "carbs": 92,
+     "fat": 20,
+     "fibre": 17,
+     "iron": 5.8,
+     "calcium": 225
+    }
+   },
+   {
+    "id": "lunch-w2-fri",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Fri",
+    "title": "Makhani Dal · Paneer",
+    "items": [
+     "dal_makhani",
+     "paneer_side",
+     "seasonal",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 880,
+     "protein": 38,
+     "carbs": 123,
+     "fat": 29,
+     "fibre": 21,
+     "iron": 7.3,
+     "calcium": 460
+    }
+   },
+   {
+    "id": "lunch-w2-sat",
+    "meal": "lunch",
+    "week": "W2",
+    "day": "Sat",
+    "title": "Pav Bhaji",
+    "items": [
+     "pav_bhaji",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 520,
+     "protein": 15,
+     "carbs": 72,
+     "fat": 20,
+     "fibre": 10,
+     "iron": 4.2,
+     "calcium": 135
+    }
+   }
+  ],
+  "dinner": [
+   {
+    "id": "dinner-w1-mon",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Mon",
+    "title": "Dal Palak · Aloo Gobi",
+    "items": [
+     "dal_palak",
+     "aloo_gobi",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 740,
+     "protein": 30,
+     "carbs": 125,
+     "fat": 17,
+     "fibre": 19,
+     "iron": 7.5,
+     "calcium": 290
+    }
+   },
+   {
+    "id": "dinner-w1-tue",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Tue",
+    "title": "Masoor Dal · Gajar Matar",
+    "items": [
+     "masoor_dal",
+     "gajar_matar",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 735,
+     "protein": 29,
+     "carbs": 123,
+     "fat": 17,
+     "fibre": 18,
+     "iron": 6.9,
+     "calcium": 220
+    }
+   },
+   {
+    "id": "dinner-w1-wed",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Wed",
+    "title": "Moong Dal · Veg Kofta",
+    "items": [
+     "moong_dal",
+     "veg_kofta",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 830,
+     "protein": 34,
+     "carbs": 125,
+     "fat": 24,
+     "fibre": 17,
+     "iron": 6.2,
+     "calcium": 280
+    }
+   },
+   {
+    "id": "dinner-w1-thu",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Thu",
+    "title": "Lobia Masala · Patta Gobhi Matar",
+    "items": [
+     "lobia",
+     "patta_gobhi",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 740,
+     "protein": 30,
+     "carbs": 123,
+     "fat": 17,
+     "fibre": 19,
+     "iron": 7.8,
+     "calcium": 265
+    }
+   },
+   {
+    "id": "dinner-w1-fri",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Fri",
+    "title": "Chana Dal · Aloo Methi",
+    "items": [
+     "chana_dal",
+     "aloo_methi",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 760,
+     "protein": 29,
+     "carbs": 126,
+     "fat": 18,
+     "fibre": 18,
+     "iron": 6.8,
+     "calcium": 355
+    }
+   },
+   {
+    "id": "dinner-w1-sat",
+    "meal": "dinner",
+    "week": "W1",
+    "day": "Sat",
+    "title": "Soya Chunk Curry · Kaddu",
+    "items": [
+     "soya_curry",
+     "kaddu",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 730,
+     "protein": 36,
+     "carbs": 117,
+     "fat": 16,
+     "fibre": 15,
+     "iron": 8.1,
+     "calcium": 290
+    }
+   },
+   {
+    "id": "dinner-w2-mon",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Mon",
+    "title": "Sabut Masoor · Mix Veg",
+    "items": [
+     "sabut_masoor",
+     "mix_veg",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 730,
+     "protein": 30,
+     "carbs": 122,
+     "fat": 16,
+     "fibre": 18,
+     "iron": 6.8,
+     "calcium": 220
+    }
+   },
+   {
+    "id": "dinner-w2-tue",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Tue",
+    "title": "Panchmel Dal · Dum Aloo",
+    "items": [
+     "panchmel",
+     "dum_aloo",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 805,
+     "protein": 30,
+     "carbs": 133,
+     "fat": 19,
+     "fibre": 18,
+     "iron": 6.7,
+     "calcium": 245
+    }
+   },
+   {
+    "id": "dinner-w2-wed",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Wed",
+    "title": "Dal Fry · Matar Paneer",
+    "items": [
+     "dal_fry",
+     "matar_paneer",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 835,
+     "protein": 37,
+     "carbs": 118,
+     "fat": 26,
+     "fibre": 18,
+     "iron": 6.1,
+     "calcium": 470
+    }
+   },
+   {
+    "id": "dinner-w2-thu",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Thu",
+    "title": "Dhaba Dal · Baingan Bharta",
+    "items": [
+     "dhaba_dal",
+     "baingan_bharta",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 740,
+     "protein": 29,
+     "carbs": 121,
+     "fat": 19,
+     "fibre": 22,
+     "iron": 6.4,
+     "calcium": 230
+    }
+   },
+   {
+    "id": "dinner-w2-fri",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Fri",
+    "title": "Sabut Moong · Arbi Masala",
+    "items": [
+     "sabut_moong",
+     "arbi",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 810,
+     "protein": 28,
+     "carbs": 142,
+     "fat": 17,
+     "fibre": 21,
+     "iron": 6.6,
+     "calcium": 270
+    }
+   },
+   {
+    "id": "dinner-w2-sat",
+    "meal": "dinner",
+    "week": "W2",
+    "day": "Sat",
+    "title": "Kala Chana Masala · Aloo Sabzi",
+    "items": [
+     "kala_chana_masala",
+     "aloo_sabzi",
+     "rice",
+     "roti3",
+     "curd",
+     "salad"
+    ],
+    "nutrition": {
+     "kcal": 790,
+     "protein": 29,
+     "carbs": 135,
+     "fat": 18,
+     "fibre": 20,
+     "iron": 7.3,
+     "calcium": 250
+    }
+   }
+  ]
+ },
+ "bowls": [
+  {
+   "id": "bowl-tm",
+   "day": "Mon",
+   "name": "Tandoori Malai Paneer Bowl",
+   "nutrition": {
+    "kcal": 565,
+    "protein": 26,
+    "carbs": 52,
+    "fat": 29,
+    "fibre": 3,
+    "iron": 1.8,
+    "calcium": 500
+   },
+   "proteinFixed": true
+  },
+  {
+   "id": "bowl-pc",
+   "day": "Tue",
+   "name": "Pindi Chole Bowl",
+   "nutrition": {
+    "kcal": 635,
+    "protein": 26,
+    "carbs": 105,
+    "fat": 13,
+    "fibre": 21,
+    "iron": 7.4,
+    "calcium": 135
+   },
+   "proteinFixed": true
+  },
+  {
+   "id": "bowl-pl",
+   "day": "Wed",
+   "name": "Paneer Lababdar Bowl",
+   "nutrition": {
+    "kcal": 570,
+    "protein": 26,
+    "carbs": 49,
+    "fat": 30,
+    "fibre": 2,
+    "iron": 1.3,
+    "calcium": 540
+   },
+   "proteinFixed": true
+  },
+  {
+   "id": "bowl-tx",
+   "day": "Thu",
+   "name": "Tex-Mex Bowl",
+   "nutrition": {
+    "kcal": 615,
+    "protein": 30,
+    "carbs": 73,
+    "fat": 24,
+    "fibre": 9,
+    "iron": 2.9,
+    "calcium": 485
+   },
+   "proteinFixed": true
+  },
+  {
+   "id": "bowl-pp",
+   "day": "Fri",
+   "name": "Pesto Paneer Bowl",
+   "nutrition": {
+    "kcal": 560,
+    "protein": 26,
+    "carbs": 46,
+    "fat": 30,
+    "fibre": 2,
+    "iron": 2.0,
+    "calcium": 545
+   },
+   "proteinFixed": true
+  },
+  {
+   "id": "bowl-hs",
+   "day": "Sat",
+   "name": "Hot & Sour Paneer Bowl",
+   "nutrition": {
+    "kcal": 590,
+    "protein": 26,
+    "carbs": 58,
+    "fat": 28,
+    "fibre": 3,
+    "iron": 1.1,
+    "calcium": 565
+   },
+   "proteinFixed": true
+  }
+ ],
+ "items": {
+  "rice": {
+   "name": "Steamed rice",
+   "type": "side",
+   "portion": "1 portion, ~135 g cooked",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 4,
+    "carbs": 36,
+    "fat": 0,
+    "fibre": 1,
+    "iron": 0.4,
+    "calcium": 5
+   }
+  },
+  "roti3": {
+   "name": "3 rotis",
+   "type": "side",
+   "portion": "3 thin phulkas, ~22 g atta each, no ghee on top",
+   "nutrition": {
+    "kcal": 230,
+    "protein": 10,
+    "carbs": 48,
+    "fat": 2,
+    "fibre": 8,
+    "iron": 2.7,
+    "calcium": 25
+   }
+  },
+  "curd": {
+   "name": "Curd (dahi)",
+   "type": "side",
+   "portion": "1 katori, 100 g",
+   "nutrition": {
+    "kcal": 55,
+    "protein": 4,
+    "carbs": 4,
+    "fat": 3,
+    "fibre": 0,
+    "iron": 0.1,
+    "calcium": 120
+   }
+  },
+  "raita": {
+   "name": "Raita",
+   "type": "side",
+   "portion": "100 g curd + cucumber",
+   "nutrition": {
+    "kcal": 60,
+    "protein": 4,
+    "carbs": 5,
+    "fat": 3,
+    "fibre": 0,
+    "iron": 0.2,
+    "calcium": 125
+   }
+  },
+  "salad": {
+   "name": "Salad",
+   "type": "side",
+   "portion": "50 g onion, cucumber, carrot, tomato",
+   "nutrition": {
+    "kcal": 10,
+    "protein": 0,
+    "carbs": 2,
+    "fat": 0,
+    "fibre": 1,
+    "iron": 0.1,
+    "calcium": 10
+   }
+  },
+  "seasonal": {
+   "name": "Seasonal veg (lunch)",
+   "type": "sabzi",
+   "portion": "~130 g cooked sabzi",
+   "nutrition": {
+    "kcal": 105,
+    "protein": 3,
+    "carbs": 11,
+    "fat": 5,
+    "fibre": 4,
+    "iron": 1.0,
+    "calcium": 40
+   }
+  },
+  "drysabzi": {
+   "name": "Light seasonal dry sabzi",
+   "type": "sabzi",
+   "portion": "~100 g cooked",
+   "nutrition": {
+    "kcal": 80,
+    "protein": 2,
+    "carbs": 8,
+    "fat": 4,
+    "fibre": 3,
+    "iron": 0.8,
+    "calcium": 30
+   }
+  },
+  "dal_tadka": {
+   "name": "Dal Tadka",
+   "type": "dal",
+   "portion": "1 katori, ~180 g cooked (35 g dry dal)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 8,
+    "carbs": 21,
+    "fat": 5,
+    "fibre": 5,
+    "iron": 2.1,
+    "calcium": 40
+   }
+  },
+  "chole": {
+   "name": "Chole",
+   "type": "dal",
+   "portion": "1 large katori, ~200 g (45 g dry chickpeas)",
+   "nutrition": {
+    "kcal": 210,
+    "protein": 9,
+    "carbs": 28,
+    "fat": 8,
+    "fibre": 9,
+    "iron": 3.0,
+    "calcium": 60
+   }
+  },
+  "rajma": {
+   "name": "Rajma",
+   "type": "dal",
+   "portion": "1 large katori, ~200 g (45 g dry rajma)",
+   "nutrition": {
+    "kcal": 200,
+    "protein": 11,
+    "carbs": 28,
+    "fat": 6,
+    "fibre": 8,
+    "iron": 3.2,
+    "calcium": 50
+   }
+  },
+  "kadhi": {
+   "name": "Kadhi (with pakoda)",
+   "type": "dal",
+   "portion": "~150 g kadhi with small pakodas",
+   "nutrition": {
+    "kcal": 150,
+    "protein": 6,
+    "carbs": 11,
+    "fat": 9,
+    "fibre": 2,
+    "iron": 0.8,
+    "calcium": 105
+   }
+  },
+  "dal_small": {
+   "name": "Dal (small, kadhi day)",
+   "type": "dal",
+   "portion": "~100 g cooked (20 g dry dal)",
+   "nutrition": {
+    "kcal": 90,
+    "protein": 4,
+    "carbs": 11,
+    "fat": 3,
+    "fibre": 3,
+    "iron": 1.1,
+    "calcium": 30
+   }
+  },
+  "dal_makhani": {
+   "name": "Makhani Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry urad + rajma)",
+   "nutrition": {
+    "kcal": 180,
+    "protein": 9,
+    "carbs": 20,
+    "fat": 8,
+    "fibre": 7,
+    "iron": 2.7,
+    "calcium": 60
+   }
+  },
+  "paneer_side": {
+   "name": "Paneer sabzi (side)",
+   "type": "sabzi",
+   "portion": "~100 g with 40 g paneer",
+   "nutrition": {
+    "kcal": 140,
+    "protein": 8,
+    "carbs": 3,
+    "fat": 10,
+    "fibre": 1,
+    "iron": 0.2,
+    "calcium": 200
+   }
+  },
+  "black_chana": {
+   "name": "Black Chana",
+   "type": "dal",
+   "portion": "1 large katori, ~200 g (45 g dry chana)",
+   "nutrition": {
+    "kcal": 205,
+    "protein": 10,
+    "carbs": 27,
+    "fat": 7,
+    "fibre": 9,
+    "iron": 3.2,
+    "calcium": 75
+   }
+  },
+  "bhindi": {
+   "name": "Bhindi",
+   "type": "sabzi",
+   "portion": "~140 g cooked",
+   "nutrition": {
+    "kcal": 115,
+    "protein": 3,
+    "carbs": 12,
+    "fat": 7,
+    "fibre": 5,
+    "iron": 0.9,
+    "calcium": 130
+   }
+  },
+  "veg_pulao": {
+   "name": "Veg Pulao",
+   "type": "main",
+   "portion": "~300 g (80 g raw rice)",
+   "nutrition": {
+    "kcal": 360,
+    "protein": 8,
+    "carbs": 64,
+    "fat": 8,
+    "fibre": 4,
+    "iron": 1.4,
+    "calcium": 30
+   }
+  },
+  "aloo_paratha": {
+   "name": "Aloo Paratha (2)",
+   "type": "main",
+   "portion": "2 parathas, 90 g atta + 120 g potato filling",
+   "nutrition": {
+    "kcal": 460,
+    "protein": 14,
+    "carbs": 77,
+    "fat": 12,
+    "fibre": 12,
+    "iron": 4.2,
+    "calcium": 45
+   }
+  },
+  "chutney": {
+   "name": "Green chutney",
+   "type": "side",
+   "portion": "20 g",
+   "nutrition": {
+    "kcal": 5,
+    "protein": 1,
+    "carbs": 1,
+    "fat": 0,
+    "fibre": 1,
+    "iron": 0.5,
+    "calcium": 20
+   }
+  },
+  "pav_bhaji": {
+   "name": "Pav Bhaji (2 butter pav)",
+   "type": "main",
+   "portion": "~250 g bhaji + 2 butter pav (90 g)",
+   "nutrition": {
+    "kcal": 510,
+    "protein": 15,
+    "carbs": 70,
+    "fat": 20,
+    "fibre": 10,
+    "iron": 4.0,
+    "calcium": 125
+   }
+  },
+  "dal_palak": {
+   "name": "Dal Palak",
+   "type": "dal",
+   "portion": "1 katori, ~200 g (35 g dry dal + palak)",
+   "nutrition": {
+    "kcal": 165,
+    "protein": 9,
+    "carbs": 22,
+    "fat": 5,
+    "fibre": 7,
+    "iron": 3.2,
+    "calcium": 100
+   }
+  },
+  "masoor_dal": {
+   "name": "Masoor Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 9,
+    "carbs": 21,
+    "fat": 5,
+    "fibre": 4,
+    "iron": 2.7,
+    "calcium": 20
+   }
+  },
+  "moong_dal": {
+   "name": "Moong Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 9,
+    "carbs": 19,
+    "fat": 4,
+    "fibre": 3,
+    "iron": 1.4,
+    "calcium": 30
+   }
+  },
+  "lobia": {
+   "name": "Lobia Masala",
+   "type": "dal",
+   "portion": "1 katori, ~190 g (40 g dry lobia)",
+   "nutrition": {
+    "kcal": 185,
+    "protein": 10,
+    "carbs": 25,
+    "fat": 6,
+    "fibre": 5,
+    "iron": 3.5,
+    "calcium": 55
+   }
+  },
+  "chana_dal": {
+   "name": "Chana Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 7,
+    "carbs": 20,
+    "fat": 6,
+    "fibre": 6,
+    "iron": 1.9,
+    "calcium": 25
+   }
+  },
+  "soya_curry": {
+   "name": "Soya Chunk Curry",
+   "type": "dal",
+   "portion": "1 katori, ~200 g (30 g dry soya chunks)",
+   "nutrition": {
+    "kcal": 175,
+    "protein": 17,
+    "carbs": 16,
+    "fat": 5,
+    "fibre": 5,
+    "iron": 3.4,
+    "calcium": 95
+   }
+  },
+  "sabut_masoor": {
+   "name": "Sabut Masoor",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 9,
+    "carbs": 21,
+    "fat": 4,
+    "fibre": 4,
+    "iron": 2.4,
+    "calcium": 15
+   }
+  },
+  "panchmel": {
+   "name": "Panchmel Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry, 5 dals)",
+   "nutrition": {
+    "kcal": 165,
+    "protein": 8,
+    "carbs": 20,
+    "fat": 6,
+    "fibre": 5,
+    "iron": 2.2,
+    "calcium": 35
+   }
+  },
+  "dal_fry": {
+   "name": "Dal Fry",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 170,
+    "protein": 8,
+    "carbs": 21,
+    "fat": 7,
+    "fibre": 6,
+    "iron": 1.9,
+    "calcium": 50
+   }
+  },
+  "dhaba_dal": {
+   "name": "Dhaba Dal",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 175,
+    "protein": 8,
+    "carbs": 20,
+    "fat": 7,
+    "fibre": 7,
+    "iron": 2.4,
+    "calcium": 40
+   }
+  },
+  "sabut_moong": {
+   "name": "Sabut Moong",
+   "type": "dal",
+   "portion": "1 katori, ~180 g (35 g dry)",
+   "nutrition": {
+    "kcal": 160,
+    "protein": 9,
+    "carbs": 21,
+    "fat": 4,
+    "fibre": 6,
+    "iron": 2.4,
+    "calcium": 50
+   }
+  },
+  "kala_chana_masala": {
+   "name": "Kala Chana Masala",
+   "type": "dal",
+   "portion": "1 katori, ~190 g (40 g dry)",
+   "nutrition": {
+    "kcal": 190,
+    "protein": 9,
+    "carbs": 25,
+    "fat": 7,
+    "fibre": 8,
+    "iron": 2.9,
+    "calcium": 70
+   }
+  },
+  "aloo_gobi": {
+   "name": "Aloo Gobi",
+   "type": "sabzi",
+   "portion": "~140 g cooked",
+   "nutrition": {
+    "kcal": 120,
+    "protein": 3,
+    "carbs": 14,
+    "fat": 6,
+    "fibre": 3,
+    "iron": 0.9,
+    "calcium": 30
+   }
+  },
+  "gajar_matar": {
+   "name": "Gajar Matar",
+   "type": "sabzi",
+   "portion": "~130 g cooked",
+   "nutrition": {
+    "kcal": 115,
+    "protein": 3,
+    "carbs": 12,
+    "fat": 6,
+    "fibre": 5,
+    "iron": 0.9,
+    "calcium": 40
+   }
+  },
+  "veg_kofta": {
+   "name": "Veg Kofta",
+   "type": "sabzi",
+   "portion": "3 small koftas in gravy, ~160 g",
+   "nutrition": {
+    "kcal": 220,
+    "protein": 7,
+    "carbs": 16,
+    "fat": 14,
+    "fibre": 4,
+    "iron": 1.4,
+    "calcium": 85
+   }
+  },
+  "patta_gobhi": {
+   "name": "Patta Gobhi Matar",
+   "type": "sabzi",
+   "portion": "~130 g cooked",
+   "nutrition": {
+    "kcal": 105,
+    "protein": 3,
+    "carbs": 10,
+    "fat": 6,
+    "fibre": 4,
+    "iron": 1.0,
+    "calcium": 50
+   }
+  },
+  "aloo_methi": {
+   "name": "Aloo Methi",
+   "type": "sabzi",
+   "portion": "~130 g cooked",
+   "nutrition": {
+    "kcal": 145,
+    "protein": 4,
+    "carbs": 18,
+    "fat": 6,
+    "fibre": 3,
+    "iron": 1.6,
+    "calcium": 170
+   }
+  },
+  "kaddu": {
+   "name": "Kaddu (khatta-meetha)",
+   "type": "sabzi",
+   "portion": "~140 g cooked",
+   "nutrition": {
+    "kcal": 100,
+    "protein": 1,
+    "carbs": 13,
+    "fat": 5,
+    "fibre": 1,
+    "iron": 1.3,
+    "calcium": 35
+   }
+  },
+  "mix_veg": {
+   "name": "Mix Veg",
+   "type": "sabzi",
+   "portion": "~140 g cooked",
+   "nutrition": {
+    "kcal": 110,
+    "protein": 3,
+    "carbs": 12,
+    "fat": 6,
+    "fibre": 4,
+    "iron": 1.1,
+    "calcium": 45
+   }
+  },
+  "dum_aloo": {
+   "name": "Dum Aloo",
+   "type": "sabzi",
+   "portion": "~160 g in gravy",
+   "nutrition": {
+    "kcal": 185,
+    "protein": 4,
+    "carbs": 24,
+    "fat": 9,
+    "fibre": 4,
+    "iron": 1.2,
+    "calcium": 45
+   }
+  },
+  "matar_paneer": {
+   "name": "Matar Paneer",
+   "type": "sabzi",
+   "portion": "~160 g (50 g paneer)",
+   "nutrition": {
+    "kcal": 210,
+    "protein": 12,
+    "carbs": 9,
+    "fat": 15,
+    "fibre": 3,
+    "iron": 0.9,
+    "calcium": 260
+   }
+  },
+  "baingan_bharta": {
+   "name": "Baingan Bharta",
+   "type": "sabzi",
+   "portion": "~150 g cooked",
+   "nutrition": {
+    "kcal": 110,
+    "protein": 3,
+    "carbs": 12,
+    "fat": 6,
+    "fibre": 6,
+    "iron": 0.6,
+    "calcium": 25
+   }
+  },
+  "arbi": {
+   "name": "Arbi Masala",
+   "type": "sabzi",
+   "portion": "~130 g cooked",
+   "nutrition": {
+    "kcal": 200,
+    "protein": 2,
+    "carbs": 31,
+    "fat": 7,
+    "fibre": 6,
+    "iron": 0.8,
+    "calcium": 60
+   }
+  },
+  "aloo_sabzi": {
+   "name": "Aloo Sabzi",
+   "type": "sabzi",
+   "portion": "~150 g cooked",
+   "nutrition": {
+    "kcal": 145,
+    "protein": 3,
+    "carbs": 21,
+    "fat": 5,
+    "fibre": 3,
+    "iron": 1.1,
+    "calcium": 20
+   }
+  }
+ }
+}
