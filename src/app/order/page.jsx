@@ -18,13 +18,14 @@ const UUID = /^[0-9a-f-]{36}$/i
 // Site buttons link here as /order?plan=<plan id> or /order?bowl=<bowl slug>.
 // "Order again" links use /order?again=<order id> (same meal tomorrow, or renew a plan).
 function initialFromParams({ plan, bowl, menu }) {
-  const fromPlan = Object.values(MENUS).find((m) => m.plans.some((p) => p.id === plan))
+  const fromPlan = Object.values(MENUS).find((m) => findPlan(m.id, plan))
   const bowlSlug = bowls.some((b) => b.slug === bowl) ? bowl : ''
   const menuId = fromPlan?.id ?? (MENUS[menu] ? menu : bowlSlug ? 'protein_bowl' : null)
   // A plan or bowl link starts with that meal already in the basket; ?menu= just opens the menu.
   return {
     items: fromPlan || bowlSlug ? [{ menu: menuId, bowlSlug: menuId === 'protein_bowl' ? bowlSlug : '', quantity: 1 }] : [],
-    term: fromPlan ? findPlan(menuId, plan).term : SINGLE,
+    term: fromPlan ? findPlan(menuId, plan).term : bowlSlug ? SINGLE : null,
+    meal: fromPlan?.id === 'north_indian' ? findPlan(menuId, plan).meal : null,
     fromLink: Boolean(fromPlan || bowlSlug || MENUS[menu]),
   }
 }

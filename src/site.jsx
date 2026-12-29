@@ -214,8 +214,8 @@ export function PlanGrid({ items = plans, unit = 'box' }) {
           </p>
           {plan.saving && <p className="plan-saving">You save {rupees(plan.saving)}</p>}
           <p className="plan-note">{plan.note}</p>
-          {/* Dinner and combo plans are not in the online catalog yet, so they go to WhatsApp. */}
-          {plan.meal === 'lunch' || plan.meal === 'bowl' ? (
+          {/* A combo has two daily slots and is booked through WhatsApp. */}
+          {plan.meal !== 'combo' ? (
             <OrderOnlineButton className="menu-order-link" plan={plan.id}>Choose plan</OrderOnlineButton>
           ) : (
             <OrderButton className="menu-order-link" plan={plan}>Choose plan</OrderButton>

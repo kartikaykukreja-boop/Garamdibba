@@ -90,7 +90,7 @@ export async function resumePlan(formData) {
   for (const [i, row] of rows.entries()) {
     await admin
       .from('deliveries')
-      .update({ status: 'scheduled', delivery_date: dates[i], item_name: dishFor(order.menu, dates[i], order.bowl_choice).label })
+      .update({ status: 'scheduled', delivery_date: dates[i], item_name: dishFor(order.menu, dates[i], order.bowl_choice, order.meal).label })
       .eq('id', row.id)
       .eq('status', 'paused')
   }

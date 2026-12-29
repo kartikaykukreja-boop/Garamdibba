@@ -43,7 +43,7 @@ export async function sameDayBoxes(admin, meal) {
     .select('quantity')
     .eq('start_date', today)
     .eq('meal', meal)
-    .in('plan_id', ['1-day', 'bowl-1-day'])
+    .in('plan_id', ['1-day', 'dinner-1-day', 'bowl-1-day'])
     .in('status', ['confirmed', 'completed'])
   return (data ?? []).reduce((n, row) => n + row.quantity, 0)
 }
@@ -63,7 +63,7 @@ export async function nextCreditSlot(admin, order, notBefore, closed) {
   const weekdays = order.weekdays?.length ? order.weekdays : [1, 2, 3, 4, 5, 6]
   const { dates } = planDates(from, 1, { weekdays, closed })
   const date = dates[0]
-  return { date, item: dishFor(order.menu, date, order.bowl_choice).label }
+  return { date, item: dishFor(order.menu, date, order.bowl_choice, order.meal).label }
 }
 
 // ── Proof photos (private "proofs" bucket) ──────────────────────────────

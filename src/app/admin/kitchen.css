@@ -1,0 +1,78 @@
+.kitchen-tools {
+  margin: 0 0 16px;
+}
+
+.kitchen-tools > summary,
+.kitchen-overview summary,
+.kitchen-ticket summary {
+  cursor: pointer;
+  color: var(--masala);
+  font-weight: 650;
+}
+
+.kitchen-overview,
+.kitchen-counts,
+.kitchen-meal {
+  margin-bottom: 16px;
+}
+
+.kitchen-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.kitchen-days [aria-current="date"] {
+  border-color: var(--masala);
+}
+
+.kitchen-tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-ticket {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+
+.kitchen-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kitchen-ticket p,
+.kitchen-notes p {
+  margin: 0;
+}
+
+.kitchen-dish {
+  color: var(--masala);
+  font-size: 1.14rem;
+}
+
+.kitchen-notes {
+  display: grid;
+  gap: 6px;
+  margin: 5px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kitchen-notes .ticket-allergy {
+  padding: 7px 10px;
+  border: 1px solid var(--red);
+  border-radius: 8px;
+  background: var(--paper);
+}

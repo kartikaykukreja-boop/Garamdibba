@@ -2,7 +2,7 @@
 // Dishes and plan prices come from siteData.js, rules from rules.js, so the website,
 // the order screen and the server always agree. Shared by the browser and the server.
 
-import { bowls, northIndianMenu, plans, proteinBowlPlans, proteinBowlRotation } from '../siteData.js'
+import { bowls, dinnerMenu, dinnerPlans, northIndianMenu, plans, proteinBowlPlans, proteinBowlRotation } from '../siteData.js'
 import { addDays, daysBetween, planDates, weekday } from './dates.js'
 import {
   CREDIT_VALIDITY_FACTOR,
@@ -29,7 +29,10 @@ const BOWL_ALLERGENS = {
   'hot-and-sour-paneer': ['dairy', 'soy', 'gluten'],
 }
 // Every Everyday Dabba has curd (dairy) and rotis or paratha (gluten), except the pulao day.
-const dabbaAllergens = (main) => (/pulao/i.test(main) ? ['dairy'] : ['dairy', 'gluten'])
+const dabbaAllergens = (main) => {
+  if (/soya/i.test(main)) return ['dairy', 'gluten', 'soy']
+  return /pulao/i.test(main) ? ['dairy'] : ['dairy', 'gluten']
+}
 
 // "You save" compares each plan with buying the same menu's 1-day plan every day.
 const withMeta = (menu, list) => {
@@ -49,6 +52,7 @@ export const MENUS = {
     units: 'boxes',
     blurb: 'Dal, sabzi, rice, 3 rotis, curd and salad. Homestyle North Indian.',
     plans: withMeta('north_indian', plans),
+    dinnerPlans: withMeta('north_indian', dinnerPlans),
   },
   protein_bowl: {
     id: 'protein_bowl',
@@ -69,8 +73,17 @@ const TEST_PLAN = { id: TEST_ITEM.slug, term: '1-day', name: 'Payment test', box
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-export const findPlan = (menuId, planId) =>
-  menuId === 'protein_bowl' && planId === TEST_PLAN.id ? TEST_PLAN : MENUS[menuId]?.plans.find((plan) => plan.id === planId) ?? null
+export function plansForMeal(menuId, meal) {
+  const menu = MENUS[menuId]
+  return (meal === 'dinner' ? menu?.dinnerPlans ?? menu?.plans : menu?.plans) ?? []
+}
+
+export function findPlan(menuId, planId, meal) {
+  if (menuId === 'protein_bowl' && planId === TEST_PLAN.id) return TEST_PLAN
+  const options = meal ? plansForMeal(menuId, meal) : [...plansForMeal(menuId, 'lunch'), ...(MENUS[menuId]?.dinnerPlans ?? [])]
+  return options.find((p) => p.id === planId) ??
+    (menuId === 'north_indian' && meal === 'dinner' ? options.find((p) => p.term === planId) : null) ?? null
+}
 export const findBowl = (slug) => slug === TEST_ITEM.slug ? TEST_ITEM : bowls.find((bowl) => bowl.slug === slug) ?? null
 export const bowlAllergens = (slug) => BOWL_ALLERGENS[slug] ?? []
 
@@ -81,7 +94,7 @@ function northIndianWeek(ymd) {
 }
 
 // The dish served for a menu on a date: { name, label, allergens, bowlSlug?, sides? }.
-export function dishFor(menuId, ymd, bowlSlug) {
+export function dishFor(menuId, ymd, bowlSlug, meal = 'lunch') {
   const dayName = DAY_NAMES[weekday(ymd)]
   if (menuId === 'protein_bowl') {
     const bowl =
@@ -92,13 +105,14 @@ export function dishFor(menuId, ymd, bowlSlug) {
       ? { name: bowl.name, label: bowl.name, allergens: bowlAllergens(bowl.slug), bowlSlug: bowl.slug }
       : { name: 'Protein Bowl', label: 'Protein Bowl', allergens: ['dairy'] }
   }
-  const day = northIndianMenu[northIndianWeek(ymd)]?.find((entry) => entry.day === dayName)
+  const menu = meal === 'dinner' ? dinnerMenu : northIndianMenu
+  const day = menu[northIndianWeek(ymd)]?.find((entry) => entry.day === dayName)
   if (!day) return { name: 'Everyday Dabba', label: 'Everyday Dabba', allergens: ['dairy', 'gluten'] }
   return {
     name: day.main,
     label: `Everyday Dabba: ${day.main}`,
     allergens: dabbaAllergens(day.main),
-    sides: `${day.veg} · ${day.sides}`,
+    sides: [day.veg, day.sides].filter(Boolean).join(' · '),
   }
 }
 
@@ -147,7 +161,7 @@ export function quoteOrder({
   extras = [],
   extrasCatalog = [],
 }) {
-  const plan = findPlan(menu, planId)
+  const plan = findPlan(menu, planId, meal)
   if (!plan || !MEALS[meal] || !startDate) return null
   const qty = Math.trunc(Number(quantity))
   if (!Number.isFinite(qty) || qty < 1 || qty > 20) return null
@@ -162,7 +176,8 @@ export function quoteOrder({
   }
 
   // Plans skip days whose fixed menu contains the customer's allergen (credit kept).
-  const unsafe = (ymd) => conflicts(dishFor(menu, ymd, bowl?.slug).allergens, allergies).length > 0
+  const dishOn = (ymd) => dishFor(menu, ymd, bowl?.slug, meal)
+  const unsafe = (ymd) => conflicts(dishOn(ymd).allergens, allergies).length > 0
   const { dates, skipped, complete } = planDates(startDate, plan.boxes, {
     weekdays: days,
     closed,
@@ -170,7 +185,7 @@ export function quoteOrder({
   })
 
   if (!problem && plan.boxes === 1 && dates[0] && unsafe(dates[0])) {
-    problem = `That day’s ${MENUS[menu].name} (${dishFor(menu, dates[0], bowl?.slug).name}) contains something you’re allergic to. Please pick another day or menu.`
+    problem = `That day’s ${MENUS[menu].name} (${dishOn(dates[0]).name}) contains something you’re allergic to. Please pick another day or menu.`
   }
   if (!problem && !complete) {
     problem = 'This menu doesn’t have enough days that are safe for your allergies. Please try the other menu or call us.'
@@ -180,7 +195,7 @@ export function quoteOrder({
     problem = 'We don’t deliver on that day. Please pick another day.'
   }
 
-  const schedule = dates.map((date) => ({ date, item: dishFor(menu, date, bowl?.slug).label }))
+  const schedule = dates.map((date) => ({ date, item: dishOn(date).label }))
   const mealsTotal = plan.total * qty
   const extrasPriced = priceExtras(extras, extrasCatalog)
 

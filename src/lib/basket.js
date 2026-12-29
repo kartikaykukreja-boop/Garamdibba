@@ -1,6 +1,6 @@
 // A basket: several meals (e.g. an Everyday Dabba plan AND a Protein Bowl) paid together.
 // Shared by the browser and the server; the server always recalculates it.
-import { MENUS, MENU_ORDER, TEST_ITEM, findPlan, isTestItem, priceExtras, quoteOrder } from './catalog.js'
+import { MENUS, MENU_ORDER, TEST_ITEM, findPlan, isTestItem, plansForMeal, priceExtras, quoteOrder } from './catalog.js'
 import { FREE_DELIVERY_MIN_MEALS, FREE_DELIVERY_ORDER_VALUE, deliveryFeeFor } from './rules.js'
 
 // Every dish on the menu can be in one basket: the Everyday Dabba, the 7 bowls and the bowl of the day.
@@ -9,17 +9,17 @@ export const MAX_PER_ITEM = 20
 export const MAX_MEALS_PER_DROP = 80
 
 export const SINGLE = '1-day'
-export const planForTerm = (menu, term) => MENUS[menu]?.plans.find((p) => p.term === term) ?? null
+export const planForTerm = (menu, term, meal) => plansForMeal(menu, meal).find((p) => p.term === term) ?? null
 
 // Price of one of an item, bought once.
-export const singlePrice = (item) => (isTestItem(item) ? TEST_ITEM.price : planForTerm(item.menu, SINGLE).price)
+export const singlePrice = (item, meal) => (isTestItem(item) ? TEST_ITEM.price : planForTerm(item.menu, SINGLE, meal).price)
 
 // The order screen keeps a simple basket: items [{ menu, bowlSlug, quantity, once }] that all travel
 // together, plus one optional plan length (`term`) for the whole basket. An item marked `once`
 // stays a single meal even when the rest becomes a plan. This turns it into order lines.
 export function linesForItems({ items, term = SINGLE, meal, startDate, weekdays, slot }) {
   return items.map((item) => {
-    const plan = isTestItem(item) ? findPlan('protein_bowl', TEST_ITEM.slug) : (!item.once && planForTerm(item.menu, term)) || planForTerm(item.menu, SINGLE)
+    const plan = isTestItem(item) ? findPlan('protein_bowl', TEST_ITEM.slug) : (!item.once && planForTerm(item.menu, term, meal)) || planForTerm(item.menu, SINGLE, meal)
     return { menu: item.menu, planId: plan.id, bowlSlug: item.bowlSlug ?? '', quantity: item.quantity, meal, startDate, weekdays, slot }
   })
 }
@@ -44,7 +44,7 @@ export function planChoices(items) {
 }
 
 export const lineLabel = (line) => {
-  const plan = MENUS[line.menu]?.plans.find((p) => p.id === line.planId)
+  const plan = findPlan(line.menu, line.planId, line.meal)
   return `${MENUS[line.menu]?.name ?? 'Meal'}${plan ? ` · ${plan.boxes === 1 ? 'single meal' : plan.name}` : ''}`
 }
 

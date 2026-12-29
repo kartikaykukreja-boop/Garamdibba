@@ -16,4 +16,10 @@ export const ORDER_STATUS = {
   cancelled: { label: 'Cancelled', tone: 'muted' },
 }
 
+export const KITCHEN_NEXT_STATUS = {
+  scheduled: { value: 'preparing', label: 'Start prep' },
+  preparing: { value: 'out_for_delivery', label: 'Mark as sent' },
+  out_for_delivery: { value: 'delivered', label: 'Mark delivered' },
+}
+
 export const rupees = (n) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`

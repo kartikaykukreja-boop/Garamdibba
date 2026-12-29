@@ -16,6 +16,34 @@ test('plan price comes from the catalogue, not the browser', () => {
   assert.equal(q.schedule.length, 6)
 })
 
+test('a daily Dabba order buys multiples of the selected day’s dish only', () => {
+  const lines = linesForItems({
+    items: [{ menu: 'north_indian', quantity: 5 }],
+    term: '1-day',
+    meal: 'lunch',
+    startDate: '2026-12-30',
+  })
+  const basket = quoteBasket({ lines })
+  assert.equal(basket.meals, 5)
+  assert.equal(basket.mealsTotal, 925)
+  assert.deepEqual(basket.lines[0].quote.schedule, [{ date: '2026-12-30', item: 'Everyday Dabba: Rajma' }])
+})
+
+test('the weekly dinner checkout uses six dinner dishes and the published dinner price', () => {
+  const lines = linesForItems({
+    items: [{ menu: 'north_indian', quantity: 1 }, { menu: 'protein_bowl', bowlSlug: 'tex-mex', quantity: 2 }],
+    term: '1-week',
+    meal: 'dinner',
+    startDate: '2026-12-28',
+  })
+  assert.deepEqual(lines.map(({ planId }) => planId), ['dinner-1-week', 'bowl-1-week'])
+  const basket = quoteBasket({ lines })
+  assert.equal(basket.mealsTotal, 930 + 2 * 870)
+  assert.equal(basket.lines[0].quote.schedule.length, 6)
+  assert.match(basket.lines[0].quote.schedule[0].item, /Dal Palak.*Aloo Gobi/)
+  assert.ok(basket.lines[1].quote.schedule.every(({ item }) => item === 'Tex-Mex Bowl'))
+})
+
 test('savings compare with the same menu’s single price and are never negative', () => {
   assert.equal(quoteOrder({ ...dabbaWeek, planId: '1-day' }).savings, 0)
   assert.equal(quoteOrder(dabbaWeek).savings, 185 * 6 - 870)
