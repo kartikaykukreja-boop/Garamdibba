@@ -152,7 +152,7 @@ export const bowls = [
     style: 'Indian favourite',
     protein: 26,
     blurb: 'Char-grilled paneer with a creamy, mildly spiced sauce, mushrooms and greens.',
-    alt: 'Tandoori Malai Paneer bowl with grilled paneer, creamy sauce, mushrooms, broccoli and rice, 26g protein.',
+    alt: 'Tandoori Malai Paneer bowl with grilled paneer, creamy sauce, mushrooms, broccoli and rice, ~26g protein (approx.).',
     image: '/images/garam-dibba-tandoori-malai-paneer-protein-bowl.webp',
   },
   {
@@ -179,7 +179,7 @@ export const bowls = [
     style: 'Modern flavours',
     protein: 30,
     blurb: 'Spiced paneer with peppers, black beans and corn, finished with a creamy drizzle.',
-    alt: 'Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle, 30g protein.',
+    alt: 'Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle, ~30g protein (approx.).',
     image: '/images/garam-dibba-tex-mex-paneer-protein-bowl.webp',
   },
   {
@@ -500,6 +500,12 @@ export const pageMeta = {
   '/meal-plans': {
     title: 'Tiffin Plans & Prices in Dehradun | Garam Dibba',
     description: `Lunch plans from ₹${FROM.lunch} a box, dinner from ₹${FROM.dinner} and Lunch + Dinner combos with dinner at the lunch price. Vegetarian tiffin in Dehradun, Monday to Saturday.`,
+    images: [THALI_IMAGE],
+  },
+  '/nutrition': {
+    title: 'Nutrition in every Garam Dibba | Calories & protein per box',
+    description:
+      'Estimated calories, protein, carbs, fat and fibre for every Garam Dibba lunch box, dinner box and protein bowl in Dehradun. See the 2-week menu day by day.',
     images: [THALI_IMAGE],
   },
   '/tiffin-service-dehradun': {

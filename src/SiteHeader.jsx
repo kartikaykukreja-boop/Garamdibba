@@ -12,6 +12,7 @@ const links = [
   { to: '/menu', label: 'Menu' },
   { to: '/dinner', label: 'Dinner' },
   { to: '/meal-plans', label: 'Meal plans' },
+  { to: '/nutrition', label: 'Nutrition' },
   { to: '/tiffin-service-dehradun', label: 'Tiffin in Dehradun' },
   { to: '/tiffin-delivery-dehradun', label: 'Delivery' },
   { to: '/about', label: 'Our story' },

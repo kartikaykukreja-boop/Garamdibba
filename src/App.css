@@ -3039,6 +3039,12 @@ figcaption {
   font-weight: 600;
 }
 
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+
 .not-found {
   padding: 110px 0;
   text-align: center;

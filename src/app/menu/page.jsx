@@ -11,6 +11,7 @@ import {
   HeroMosaic,
   HowSteps,
   MenuPdfLink,
+  NutritionLink,
   PageHero,
   PhotoFigure,
   PlanGrid,
@@ -84,7 +85,10 @@ export default function MenuPage() {
           We have two menus: modern protein bowls, and a homestyle North Indian tiffin for lunch and dinner
           that changes every day.
         </p>
-        <p><MenuPdfLink className="hero-pdf-link" /></p>
+        <p className="hero-links">
+          <MenuPdfLink className="hero-pdf-link" />
+          <NutritionLink className="hero-pdf-link" />
+        </p>
       </PageHero>
 
       <div className="shell menu-countdown"><CutoffCountdown /></div>

@@ -152,8 +152,9 @@ export function BowlCards() {
             {bowl.onRequest && <span className="bowl-on-request">On request</span>}
             {bowl.protein && (
               <span className="protein-badge">
-                <strong>{bowl.protein}g</strong>
+                <strong>~{bowl.protein}g</strong>
                 <small>Protein</small>
+                <small>approx.</small>
               </span>
             )}
           </figure>
@@ -377,6 +378,14 @@ export function MenuPdfLink({ className = 'text-link' }) {
   )
 }
 
+export function NutritionLink({ className = 'text-link' }) {
+  return (
+    <Link className={className} href="/nutrition">
+      See nutrition <ArrowRight size={17} aria-hidden="true" />
+    </Link>
+  )
+}
+
 export function DinnerNote() {
   return (
     <p className="dinner-note">
@@ -395,7 +404,7 @@ export function ProteinBowlProgram({ showPlans = true }) {
           <h3>6-Bowl Weekly Rotation</h3>
           <p>One bowl each day from Monday to Saturday. Sunday is off.</p>
         </div>
-        <span className="rotation-badge">26–30g protein</span>
+        <span className="rotation-badge">~26–30g protein (approx.)</span>
       </div>
 
       <ol className="rotation-grid">
@@ -671,6 +680,7 @@ export function SiteFooter() {
           <Link href="/menu">Menu</Link>
           <Link href="/dinner">Dinner</Link>
           <Link href="/meal-plans">Meal plans</Link>
+          <Link href="/nutrition">Nutrition</Link>
           <MenuPdfLink className="" />
           <Link href="/about">Our story</Link>
           <Link href="/contact">Contact</Link>
