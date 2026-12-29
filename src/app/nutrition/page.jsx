@@ -2,7 +2,8 @@ import Image from 'next/image'
 import NutritionExplorer from '../../NutritionExplorer.jsx'
 import { photos } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
-import { averageKcal, bowlProteinRange, nutritionData, nutritionSchema, todayKey } from '../../nutrition.js'
+import { averageKcal, nutritionSchema, todayKey } from '../../nutrition.js'
+import { approximatePortion, bowlProteinRange, nutritionData } from '../../nutritionData.js'
 import { JsonLd } from '../../seo.jsx'
 import { CONTACT_PHONE_DISPLAY, whatsappHref } from '../../siteData.js'
 import '../../nutrition.css'
@@ -16,7 +17,7 @@ const { boxes, items, isEstimate, disclaimer, version } = nutritionData
 const stats = [
   [`~${averageKcal(boxes.lunch)}`, 'avg kcal, lunch box (approx.)'],
   [`~${averageKcal(boxes.dinner)}`, 'avg kcal, dinner box (approx.)'],
-  [`~${bowlProteinRange().join('–')}g`, 'protein per bowl (approx.)'],
+  [`${bowlProteinRange().map((grams) => `~${grams}`).join('–')}g`, 'protein per bowl (approx.)'],
 ]
 const updated = new Date(`${version.slice(0, 10)}T00:00:00Z`)
   .toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -74,7 +75,7 @@ export default function NutritionPage() {
                 <h3>{name}</h3>
                 <strong>~{n.kcal} kcal</strong>
                 <p>approx. ~{n.protein} g protein · ~{n.carbs} g carbs · ~{n.fat} g fat · ~{n.fibre} g fibre</p>
-                <p>{portion}</p>
+                <p>{approximatePortion(portion)}</p>
               </article>
             ))}
           </div>

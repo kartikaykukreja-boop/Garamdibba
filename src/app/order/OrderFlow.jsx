@@ -54,6 +54,8 @@ import { normalisePhone } from '../../lib/validate.js'
 import { bowls } from '../../siteData.js'
 import { bowlImages } from '../../images.js'
 import { dishImage, menuImages } from '../../dishImages.js'
+import { boxNutritionForDate } from '../../nutrition.js'
+import { nutritionSummary } from '../../nutritionData.js'
 import { checkLocation, createOrder, getCheckoutProfile, getSlotLoad, joinWaitlist } from './actions.js'
 import { confirmPayment } from '../../lib/actions/payment.js'
 import { openRazorpay } from '../../lib/razorpayCheckout.js'
@@ -509,6 +511,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                 image={dabba ? dishImage('north_indian', dabba) : menuImages.north_indian}
                 name={dabba ? dabba.name : 'Everyday Dabba'}
                 note={dabba?.sides ?? MENUS.north_indian.blurb}
+                nutrition={meal === 'lunch' && dabba ? boxNutritionForDate(meal, startDate) : null}
                 price={planForTerm('north_indian', SINGLE).price}
                 warning={dabba ? unsafeNote(dabba.allergens) : ''}
                 quantity={quantityOf({ menu: 'north_indian' })}
@@ -536,7 +539,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                     item={{ menu: 'protein_bowl', bowlSlug: b.slug }}
                     image={bowlImages[b.slug]}
                     name={b.name}
-                    note={`${b.protein}g protein`}
+                    nutrition={b.nutrition}
                     price={planForTerm('protein_bowl', SINGLE).price}
                     warning={unsafeNote(bowlAllergens(b.slug))}
                     quantity={quantityOf({ menu: 'protein_bowl', bowlSlug: b.slug })}
@@ -548,6 +551,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                   image={bowlOfDay ? dishImage('protein_bowl', bowlOfDay) : menuImages.protein_bowl}
                   name="Bowl of the day"
                   note={bowlOfDay ? `${bowlOfDay.name.replace(' Bowl', '')} that day, different daily on a plan` : 'A different bowl each day'}
+                  nutrition={bowls.find(({ slug }) => slug === bowlOfDay?.bowlSlug)?.nutrition}
                   price={planForTerm('protein_bowl', SINGLE).price}
                   warning={bowlOfDay ? unsafeNote(bowlOfDay.allergens) : ''}
                   quantity={quantityOf({ menu: 'protein_bowl' })}
@@ -901,7 +905,7 @@ function Quantity({ name, value, onChange, disabled, small }) {
   )
 }
 
-function MenuItem({ item, image, name, note, price, warning, quantity, setQuantity, wide }) {
+function MenuItem({ item, image, name, note, nutrition, price, warning, quantity, setQuantity, wide }) {
   return (
     <article className={`of-item ${wide ? 'is-wide' : 'is-bowl'} ${quantity ? 'is-active' : ''} ${warning ? 'is-unsafe' : ''}`}>
       <span className="of-item-photo">
@@ -909,7 +913,8 @@ function MenuItem({ item, image, name, note, price, warning, quantity, setQuanti
       </span>
       <div className="of-item-body">
         <strong>{name}</strong>
-        <small>{note}</small>
+        {note && <small>{note}</small>}
+        {nutrition && <small>{nutritionSummary(nutrition)}</small>}
         {warning && <small className="of-warn"><TriangleAlert size={12} aria-hidden="true" /> {warning}</small>}
         <span className="of-item-foot">
           <b>{rupees(price)}</b>

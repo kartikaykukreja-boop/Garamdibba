@@ -1,5 +1,7 @@
 // Shared site content: contact details, menu, plans, FAQs and per-page SEO.
 
+import { nutritionData } from './nutritionData.js'
+
 export const SITE_URL = 'https://garamdibba.com'
 export const WHATSAPP_NUMBER = '919690223377'
 export const CONTACT_PHONE_DISPLAY = '+91 96902 23377'
@@ -148,54 +150,54 @@ export const priceOf = {
 export const bowls = [
   {
     slug: 'tandoori-malai-paneer',
+    nutritionId: 'bowl-tm',
     name: 'Tandoori Malai Paneer Bowl',
     style: 'Indian favourite',
-    protein: 26,
     blurb: 'Char-grilled paneer with a creamy, mildly spiced sauce, mushrooms and greens.',
-    alt: 'Tandoori Malai Paneer bowl with grilled paneer, creamy sauce, mushrooms, broccoli and rice, ~26g protein (approx.).',
+    alt: 'Tandoori Malai Paneer bowl with grilled paneer, creamy sauce, mushrooms, broccoli and rice.',
     image: '/images/garam-dibba-tandoori-malai-paneer-protein-bowl.webp',
   },
   {
     slug: 'pindi-chole',
+    nutritionId: 'bowl-pc',
     name: 'Pindi Chole Bowl',
     style: 'Indian favourite',
-    protein: 26,
     blurb: 'Deep, robustly spiced chickpeas with rice, pickled onion and ginger.',
     alt: 'Pindi Chole bowl with spiced chickpeas, rice, pickled onion and ginger, a vegetarian protein meal.',
     image: '/images/garam-dibba-pindi-chole-protein-bowl.webp',
   },
   {
     slug: 'paneer-lababdar',
+    nutritionId: 'bowl-pl',
     name: 'Paneer Lababdar Bowl',
     style: 'Indian favourite',
-    protein: 26,
     blurb: 'Soft paneer in a rich, chunky onion-tomato gravy, served with rice.',
     alt: 'Paneer Lababdar bowl with paneer in a rich onion-tomato gravy beside steamed rice.',
     image: '/images/garam-dibba-paneer-lababdar-protein-bowl.webp',
   },
   {
     slug: 'tex-mex',
+    nutritionId: 'bowl-tx',
     name: 'Tex-Mex Bowl',
     style: 'Modern flavours',
-    protein: 30,
     blurb: 'Spiced paneer with peppers, black beans and corn, finished with a creamy drizzle.',
-    alt: 'Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle, ~30g protein (approx.).',
+    alt: 'Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle.',
     image: '/images/garam-dibba-tex-mex-paneer-protein-bowl.webp',
   },
   {
     slug: 'pesto-paneer',
+    nutritionId: 'bowl-pp',
     name: 'Pesto Paneer Bowl',
     style: 'Modern flavours',
-    protein: 26,
     blurb: 'Paneer coated in a fresh, herby pesto, served over rice.',
     alt: 'Pesto Paneer bowl with herby pesto-coated paneer and basil over rice.',
     image: '/images/garam-dibba-pesto-paneer-protein-bowl.webp',
   },
   {
     slug: 'hot-and-sour-paneer',
+    nutritionId: 'bowl-hs',
     name: 'Hot & Sour Paneer Bowl',
     style: 'Modern flavours',
-    protein: 26,
     blurb: 'Paneer and vegetables in a bold hot-and-sour sauce, served with rice.',
     alt: 'Hot and Sour Paneer protein bowl with rice and veggies by Garam Dibba.',
     image: '/images/garam-dibba-hot-and-sour-paneer-protein-bowl.webp',
@@ -204,13 +206,16 @@ export const bowls = [
     slug: 'paneer-pasanda',
     name: 'Paneer Pasanda Bowl',
     style: 'Indian favourite',
-    protein: 26,
     blurb: 'Paneer in a rich, creamy onion-tomato gravy, served with fragrant rice and pickled onion.',
     alt: 'Paneer Pasanda bowl with paneer in a creamy gravy, rice and pickled onion, available on request.',
     image: '/images/garam-dibba-paneer-pasanda-bowl.webp',
     onRequest: true,
   },
-].map((bowl, index) => ({ ...bowl, number: `0${index + 1}` }))
+].map(({ nutritionId, ...bowl }, index) => ({
+  ...bowl,
+  number: `0${index + 1}`,
+  nutrition: nutritionData.bowls.find(({ id }) => id === nutritionId)?.nutrition,
+}))
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 

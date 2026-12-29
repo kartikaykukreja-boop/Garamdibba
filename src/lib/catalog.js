@@ -55,7 +55,7 @@ export const MENUS = {
     name: 'Protein Bowls',
     unit: 'bowl',
     units: 'bowls',
-    blurb: 'Seven paneer and chickpea bowls, 26g protein (30g in the Tex-Mex).',
+    blurb: 'Paneer and chickpea bowls from our weekly rotation.',
     plans: withMeta('protein_bowl', proteinBowlPlans),
   },
 }
@@ -89,7 +89,7 @@ export function dishFor(menuId, ymd, bowlSlug) {
       bowls.find((b) => b.name === proteinBowlRotation.find((entry) => entry.day === dayName)?.bowl) ??
       null
     return bowl
-      ? { name: bowl.name, label: bowl.name, allergens: bowlAllergens(bowl.slug), bowlSlug: bowl.slug, protein: bowl.protein }
+      ? { name: bowl.name, label: bowl.name, allergens: bowlAllergens(bowl.slug), bowlSlug: bowl.slug }
       : { name: 'Protein Bowl', label: 'Protein Bowl', allergens: ['dairy'] }
   }
   const day = northIndianMenu[northIndianWeek(ymd)]?.find((entry) => entry.day === dayName)

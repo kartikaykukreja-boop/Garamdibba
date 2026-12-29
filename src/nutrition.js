@@ -1,10 +1,8 @@
 // Everything the nutrition page works out from the data file. No nutrition figure is written here:
 // when the menu or portions change, replace public/gd-nutrition-data.json and nothing else.
-import data from '../public/gd-nutrition-data.json'
 import { currentMenuWeek } from './menuWeek.js'
+import { nutritionData as data } from './nutritionData.js'
 import { SITE_URL } from './siteData.js'
-
-export const nutritionData = data
 
 export const DAY_NAMES = {
   Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday',
@@ -12,7 +10,7 @@ export const DAY_NAMES = {
 export const weekName = (week) => `Week ${week.slice(1)}`
 
 const IST_OFFSET = 5.5 * 60 * 60 * 1000
-const LUNCH_CUTOFF_MINUTES = 12 * 60 + 30
+const LUNCH_CUTOFF_MINUTES = 12 * 60 + 15
 
 // The meal to show first in Dehradun right now, as "meal|week|day|dinner has started".
 // After the lunch cut-off that is dinner, once dinner has launched. Sunday has no day and shows the coming week.
@@ -29,9 +27,13 @@ export function todayKey(now = Date.now()) {
 export const averageKcal = (boxes) =>
   Math.round(boxes.reduce((sum, box) => sum + box.nutrition.kcal, 0) / boxes.length / 5) * 5
 
-export const bowlProteinRange = () => {
-  const values = data.bowls.map((bowl) => bowl.nutrition.protein)
-  return [Math.min(...values), Math.max(...values)]
+export function boxNutritionForDate(meal, date) {
+  if (!date || (meal === 'dinner' && date < data.menuCycle.dinnerStarts)) return null
+  const timestamp = Date.parse(date)
+  if (!Number.isFinite(timestamp)) return null
+  const day = new Date(timestamp).toUTCString().slice(0, 3)
+  const week = `W${currentMenuWeek(timestamp).slice(-1)}`
+  return data.boxes[meal]?.find((box) => box.week === week && box.day === day)?.nutrition ?? null
 }
 
 // Share of energy from each nutrient, in percent.
@@ -44,6 +46,7 @@ export function calorieSplit({ protein, carbs, fat }) {
 const menuItem = (name, n) => ({
   '@type': 'MenuItem',
   name,
+  description: 'Nutrition values are estimates.',
   suitableForDiet: 'https://schema.org/VegetarianDiet',
   nutrition: {
     '@type': 'NutritionInformation',

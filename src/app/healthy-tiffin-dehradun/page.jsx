@@ -10,6 +10,7 @@ import {
 } from '../../site.jsx'
 import { bowlImages } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
+import { bowlProteinRange } from '../../nutritionData.js'
 
 export const metadata = buildMetadata('/healthy-tiffin-dehradun')
 
@@ -20,7 +21,7 @@ export default function HealthyPage() {
         eyebrow="Healthy tiffin • Dehradun"
         title="Healthy Tiffin Service in Dehradun"
         image={bowlImages['tex-mex']}
-        alt="Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle, ~30g protein (approx.)."
+        alt="Tex-Mex bowl with spiced paneer, peppers, black beans, corn and a creamy drizzle."
         actions={(
           <>
             <ButtonLink to="/menu">View Menu</ButtonLink>
@@ -60,7 +61,7 @@ export default function HealthyPage() {
           <div className="feature-icon"><Dumbbell /></div>
           <span className="card-number">01</span>
           <h3>Protein-focused</h3>
-          <p>Our bowls are built around paneer or chickpeas, with ~26g protein in every bowl and ~30g in the Tex-Mex (approx.).</p>
+          <p>Our weekly rotation is built around paneer or chickpeas, with {bowlProteinRange().map((grams) => `~${grams}`).join('–')}g protein per bowl (approx.).</p>
         </article>
         <article className="feature-card feature-mustard">
           <div className="feature-icon"><Leaf /></div>
