@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { actionSession, adminSignInPath } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
+import { TEST_ITEM } from '../../lib/catalog.js'
 import { completeOrderIfDone, forgetRiderLocationIfIdle, statusPatch } from '../../lib/orders.js'
 import { isValidYmd, todayIST } from '../../lib/dates.js'
 import { loadClosedDates, nextCreditSlot } from '../../lib/orderData.js'
@@ -10,8 +11,10 @@ import { clean } from '../../lib/validate.js'
 import { EVENTS, logEvent } from '../../lib/securityLog.js'
 import { rateLimit } from '../../lib/rateLimit.js'
 import { safeNextPath } from '../../lib/safeRedirect.js'
+import { MEAL_ORDER } from '../../lib/rules.js'
 
 const STATUSES = ['scheduled', 'preparing', 'out_for_delivery', 'delivered', 'cancelled', 'paused']
+const EDITABLE_STATUSES = ['scheduled', 'preparing', 'out_for_delivery', 'paused']
 const ROLES = ['customer', 'rider', 'admin']
 
 async function adminSession() {
@@ -39,52 +42,89 @@ async function riderIdOrNull(admin, value) {
   return data?.id ?? null
 }
 
+function failOnError(formData, error) {
+  if (error) {
+    console.error('Admin update failed', error.code ?? 'unknown')
+    redirect(back(formData, 'err=generic'))
+  }
+}
+
+async function foodDeliveryIds(admin, formData, statuses, unassigned = false) {
+  const date = String(formData.get('date'))
+  const meal = String(formData.get('meal') || 'all')
+  if (!isValidYmd(date) || (meal !== 'all' && !MEAL_ORDER.includes(meal))) redirect(back(formData, 'err=generic'))
+  let query = admin.from('deliveries')
+    .select('id, order:orders!inner(plan_id)')
+    .eq('delivery_date', date)
+    .in('status', statuses)
+    .neq('order.plan_id', TEST_ITEM.slug)
+  if (meal !== 'all') query = query.eq('meal', meal)
+  if (unassigned) query = query.is('rider_id', null)
+  const { data, error } = await query
+  failOnError(formData, error)
+  if (!data.length) redirect(back(formData, 'err=no_matches'))
+  return data.map(({ id }) => id)
+}
+
 export async function assignRider(formData) {
   await adminSession()
   const admin = createAdminClient()
-  const riderId = await riderIdOrNull(admin, String(formData.get('rider_id') || ''))
-  await admin.from('deliveries').update({ rider_id: riderId }).eq('id', String(formData.get('delivery_id')))
+  const requestedRider = String(formData.get('rider_id') || '')
+  const riderId = await riderIdOrNull(admin, requestedRider)
+  if (requestedRider && !riderId) redirect(back(formData, 'err=rider'))
+  const { data, error } = await admin.from('deliveries').update({ rider_id: riderId }).eq('id', String(formData.get('delivery_id'))).select('id').maybeSingle()
+  failOnError(formData, error)
+  if (!data) redirect(back(formData, 'err=changed'))
   redirect(back(formData, 'msg=saved'))
 }
 
 export async function setDeliveryStatus(formData) {
   const { user } = await adminSession()
   const status = String(formData.get('status'))
-  if (!STATUSES.includes(status)) redirect(back(formData, 'err=generic'))
+  const expected = String(formData.get('expected_status'))
+  if (!STATUSES.includes(status) || !EDITABLE_STATUSES.includes(expected)) redirect(back(formData, 'err=changed'))
+  if (status === expected) redirect(back(formData, 'err=no_matches'))
   const admin = createAdminClient()
-  const { data: delivery } = await admin
+  let update = admin
     .from('deliveries')
     .update(statusPatch(status))
     .eq('id', String(formData.get('delivery_id')))
-    .select('order_id, rider_id')
-    .maybeSingle()
-  if (delivery && ['delivered', 'cancelled'].includes(status)) await completeOrderIfDone(admin, delivery.order_id)
-  if (delivery && status !== 'out_for_delivery') await forgetRiderLocationIfIdle(admin, delivery.rider_id)
+    .eq('status', expected)
+  if (status === 'out_for_delivery') update = update.not('rider_id', 'is', null)
+  const { data: delivery, error } = await update.select('order_id, rider_id').maybeSingle()
+  failOnError(formData, error)
+  if (!delivery) redirect(back(formData, 'err=changed'))
+  if (['delivered', 'cancelled'].includes(status)) await completeOrderIfDone(admin, delivery.order_id)
+  if (status !== 'out_for_delivery') await forgetRiderLocationIfIdle(admin, delivery.rider_id)
   await logEvent(EVENTS.DELIVERY_STATUS_SET, { userId: user.id, detail: { delivery: String(formData.get('delivery_id')), status } })
   redirect(back(formData, 'msg=saved'))
 }
 
 export async function bulkAssign(formData) {
   await adminSession()
-  const date = String(formData.get('date'))
-  if (!isValidYmd(date)) redirect(back(formData, 'err=generic'))
   const admin = createAdminClient()
   const riderId = await riderIdOrNull(admin, String(formData.get('rider_id') || ''))
   if (!riderId) redirect(back(formData, 'err=rider'))
-  await admin
+  const statuses = ['scheduled', 'preparing']
+  const ids = await foodDeliveryIds(admin, formData, statuses, true)
+  const { error, count } = await admin
     .from('deliveries')
-    .update({ rider_id: riderId })
-    .eq('delivery_date', date)
+    .update({ rider_id: riderId }, { count: 'exact' })
+    .in('id', ids)
     .is('rider_id', null)
-    .in('status', ['scheduled', 'preparing'])
+    .in('status', statuses)
+  failOnError(formData, error)
+  if (!count) redirect(back(formData, 'err=no_matches'))
   redirect(back(formData, 'msg=assigned'))
 }
 
 export async function bulkPreparing(formData) {
   await adminSession()
-  const date = String(formData.get('date'))
-  if (!isValidYmd(date)) redirect(back(formData, 'err=generic'))
-  await createAdminClient().from('deliveries').update({ status: 'preparing' }).eq('delivery_date', date).eq('status', 'scheduled')
+  const admin = createAdminClient()
+  const ids = await foodDeliveryIds(admin, formData, ['scheduled'])
+  const { error, count } = await admin.from('deliveries').update({ status: 'preparing' }, { count: 'exact' }).in('id', ids).eq('status', 'scheduled')
+  failOnError(formData, error)
+  if (!count) redirect(back(formData, 'err=no_matches'))
   redirect(back(formData, 'msg=preparing'))
 }
 
@@ -120,10 +160,11 @@ export async function adjustWallet(formData) {
 
 export async function setCompanyActive(formData) {
   await adminSession()
-  await createAdminClient()
+  const { error } = await createAdminClient()
     .from('companies')
     .update({ active: formData.get('active') === 'true' })
     .eq('id', String(formData.get('company_id')))
+  failOnError(formData, error)
   redirect(back(formData, 'msg=saved'))
 }
 
@@ -136,7 +177,8 @@ export async function setUserRole(formData) {
   const admin = createAdminClient()
   const { data: before } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle()
   if (!before) redirect(back(formData, 'err=generic'))
-  await admin.from('profiles').update({ role }).eq('id', userId)
+  const { error } = await admin.from('profiles').update({ role }).eq('id', userId)
+  failOnError(formData, error)
   await logEvent(EVENTS.ROLE_CHANGED, { userId: user.id, detail: { target: userId, from: before.role, to: role } })
   redirect(back(formData, 'msg=saved'))
 }
@@ -222,10 +264,11 @@ export async function saveExtra(formData) {
   const id = String(formData.get('id'))
   const { data: before } = await admin.from('extras').select('price').eq('id', id).maybeSingle()
   if (!before) redirect(back(formData, 'err=generic'))
-  await admin
+  const { error } = await admin
     .from('extras')
     .update({ price, mrp, stock: stock == null ? null : Math.trunc(stock), active: formData.get('active') === 'on', updated_at: new Date().toISOString() })
     .eq('id', id)
+  failOnError(formData, error)
   if (Number(before.price) !== price) await logEvent(EVENTS.PRICE_CHANGED, { userId: user.id, detail: { extra: id, from: Number(before.price), to: price } })
   redirect(back(formData, 'msg=saved'))
 }
@@ -234,12 +277,14 @@ export async function addClosedDate(formData) {
   await adminSession()
   const date = String(formData.get('date'))
   if (!isValidYmd(date)) redirect(back(formData, 'err=generic'))
-  await createAdminClient().from('closed_dates').upsert({ date, reason: clean(formData.get('reason'), 120) || null })
+  const { error } = await createAdminClient().from('closed_dates').upsert({ date, reason: clean(formData.get('reason'), 120) || null })
+  failOnError(formData, error)
   redirect(back(formData, 'msg=closed'))
 }
 
 export async function removeClosedDate(formData) {
   await adminSession()
-  await createAdminClient().from('closed_dates').delete().eq('date', String(formData.get('date')))
+  const { error } = await createAdminClient().from('closed_dates').delete().eq('date', String(formData.get('date')))
+  failOnError(formData, error)
   redirect(back(formData, 'msg=saved'))
 }
