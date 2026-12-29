@@ -2,25 +2,19 @@
 //
 // Roles live in public.profiles.role and can only be changed by the server (service key):
 // there is no RLS policy that lets a browser update profiles, and no form field maps to it.
-// Admin powers also require 2-step login (TOTP, Supabase "aal2"), checked here on every
-// request and again inside the database (public.is_admin()).
+// Kitchen admin access requires a recent OTP session and a confirmed email.
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { createAdminClient, createClient, supabaseConfigured } from './supabase/server.js'
 import { EVENTS, logEvent } from './securityLog.js'
 import { isAdminEmail } from './adminEmails.js'
 
-// Set ADMIN_MFA_REQUIRED=false only for local development.
-// Ignored in production builds, so a stray setting can't switch 2-step login off.
-export const ADMIN_MFA_REQUIRED = process.env.NODE_ENV === 'production' || process.env.ADMIN_MFA_REQUIRED !== 'false'
-
-// Admins enter a fresh authenticator code at least this often.
+// Admins sign in again after this window.
 const ADMIN_SESSION_SECONDS = 12 * 60 * 60
 
 /**
- * Returns { user, profile, aal, isAdmin, needsMfa } or null.
+ * Returns { user, profile, isAdmin } or null.
  * profile.company is joined in when present.
- * isAdmin is true only for role 'admin' WITH a verified second factor in this session.
  */
 export async function getSession() {
   await connection() // always per-request, never prerendered
@@ -46,34 +40,30 @@ export async function getSession() {
   }
 
   // Trusted provisioning: @garamdibba.com emails (and any in ADMIN_EMAILS) become admins once
-  // they have signed in with a confirmed email. They still need 2-step login to act as admin.
+  // they have signed in with a confirmed email.
   if (
     profile.role !== 'admin' &&
     user.email &&
     user.email_confirmed_at &&
     isAdminEmail(user.email)
   ) {
-    await admin.from('profiles').update({ role: 'admin' }).eq('id', user.id)
-    profile.role = 'admin'
-    await logEvent(EVENTS.ADMIN_PROMOTED, { userId: user.id })
+    const { error } = await admin.from('profiles').update({ role: 'admin' }).eq('id', user.id)
+    if (!error) {
+      profile.role = 'admin'
+      await logEvent(EVENTS.ADMIN_PROMOTED, { userId: user.id })
+    }
   }
 
-  let aal = 'aal1'
-  let recentCode = false
-  let usedPassword = false
-  if (profile.role === 'admin') {
+  let isAdmin = false
+  if (profile.role === 'admin' && user.email && user.email_confirmed_at) {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    aal = data?.currentLevel ?? 'aal1'
     const methods = data?.currentAuthenticationMethods ?? []
-    // Admins sign in with an emailed code, which proves they own the inbox. The site has no passwords,
-    // so a password session means someone registered a staff address through the public API.
-    usedPassword = methods.some((m) => m.method === 'password')
-    const codeAt = Math.max(0, ...methods.filter((m) => m.method === 'totp').map((m) => m.timestamp))
-    recentCode = Date.now() / 1000 - codeAt < ADMIN_SESSION_SECONDS
+    const signedInAfter = Date.now() / 1000 - ADMIN_SESSION_SECONDS
+    isAdmin = !methods.some(({ method }) => method === 'password') &&
+      methods.some(({ method, timestamp }) => method === 'otp' && timestamp > signedInAfter)
   }
-  const isAdmin = profile.role === 'admin' && !usedPassword && (!ADMIN_MFA_REQUIRED || (aal === 'aal2' && recentCode))
 
-  return { user, profile, aal, isAdmin, needsMfa: profile.role === 'admin' && !isAdmin }
+  return { user, profile, isAdmin }
 }
 
 export async function requireSession(nextPath = '/account') {
@@ -84,16 +74,19 @@ export async function requireSession(nextPath = '/account') {
   return session
 }
 
-// Deny by default: the page renders only for the listed roles. An admin who hasn't
-// completed 2-step login is sent to set it up / enter the code first.
+export function adminSignInPath(nextPath) {
+  return `/login?reauth=1&next=${encodeURIComponent(nextPath)}`
+}
+
+// Deny by default: the page renders only for the listed roles.
 export async function requireRole(roles, nextPath) {
   const session = await requireSession(nextPath)
   const { role } = session.profile
-  if (role === 'admin' && session.needsMfa) redirect(`/account/security?next=${encodeURIComponent(nextPath)}`)
   if (!roles.includes(role)) {
     await logEvent(EVENTS.ADMIN_DENIED, { userId: session.user.id, detail: { path: nextPath } })
     redirect('/account?denied=1')
   }
+  if (role === 'admin' && !session.isAdmin) redirect(adminSignInPath(nextPath))
   return session
 }
 

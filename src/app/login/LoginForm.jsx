@@ -6,10 +6,10 @@ import { getBrowserClient } from '../../lib/supabase/browser.js'
 import { safeNextPath } from '../../lib/safeRedirect.js'
 
 // onSignedIn: when given (e.g. inside the order flow), stay on the page instead of redirecting.
-export default function LoginForm({ next: nextRaw, onSignedIn }) {
+export default function LoginForm({ next: nextRaw, onSignedIn, initialEmail = '' }) {
   const next = safeNextPath(nextRaw, '/order')
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [code, setCode] = useState('')
   const [step, setStep] = useState('email')
   const [busy, setBusy] = useState(false)

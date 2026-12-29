@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { actionSession } from '../../lib/auth.js'
+import { actionSession, adminSignInPath } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
 import { completeOrderIfDone, forgetRiderLocationIfIdle, statusPatch } from '../../lib/orders.js'
 import { isValidYmd, todayIST } from '../../lib/dates.js'
@@ -17,7 +17,7 @@ const ROLES = ['customer', 'rider', 'admin']
 async function adminSession() {
   const session = await actionSession()
   if (!session) redirect('/login?next=/admin')
-  if (session.needsMfa) redirect('/account/security?next=/admin')
+  if (session.profile.role === 'admin' && !session.isAdmin) redirect(adminSignInPath('/admin'))
   if (!session.isAdmin) {
     await logEvent(EVENTS.ADMIN_DENIED, { userId: session.user.id, detail: { via: 'admin action' } })
     redirect('/account?denied=1')
