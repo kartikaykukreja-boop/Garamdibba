@@ -1,8 +1,11 @@
-// Customer notifications. Server-only.
+// Customer notifications, sent after the page has replied. Server-only.
 // The spec sends these on WhatsApp (WhatsApp Business API). Until a provider such as
 // Meta Cloud API, AiSensy or Interakt is connected, messages are only logged here, and
 // customers see the same information on their order page.
 // To connect one: implement send() below with the provider's API and approved templates.
+
+import { inBackground } from './background.js'
+import { log } from './log.js'
 
 const TEMPLATES = {
   order_confirmed: (d) => `Order confirmed ✅ ${d.meal} · first box ${d.firstDate}, ${d.slot}. ${d.credits} meal${d.credits === 1 ? '' : 's'} on your plan.`,
@@ -12,16 +15,14 @@ const TEMPLATES = {
   missed_delivery: (d) => `Sorry, we missed your delivery. Your make-up box comes on ${d.date}, ${d.slot}.`,
 }
 
-async function send(phone, text) {
-  // Provider not connected yet.
-  console.info(`[notify] → ${phone ? `+91${phone}` : 'unknown'}: ${text}`)
+// Implement with the provider's API (use callService from resilience.js for the timeout).
+// eslint-disable-next-line no-unused-vars
+async function send(event, phone, text) {
+  // Provider not connected yet. The message itself isn't logged: it names a customer's order.
+  log.info('notification_not_sent', { notification: event, reason: 'no provider connected' })
 }
 
 export async function notify(event, { phone, ...data }) {
-  try {
-    const text = TEMPLATES[event]?.(data)
-    if (text) await send(phone, text)
-  } catch (error) {
-    console.error('notify failed', event, error)
-  }
+  const text = TEMPLATES[event]?.(data)
+  if (text) await inBackground(`notify:${event}`, () => send(event, phone, text))
 }

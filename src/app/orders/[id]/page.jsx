@@ -16,6 +16,7 @@ import StatusPill from '../../../components/StatusPill.jsx'
 import AccountNav from '../../../components/AccountNav.jsx'
 import BoxTracker from '../../../components/BoxTracker.jsx'
 import Flash from '../../../components/Flash.jsx'
+import SubmitButton from '../../../components/SubmitButton.jsx'
 import LiveTracker from './LiveTracker.jsx'
 import { changeSlot, pausePlan, reportBox, resumePlan, skipBox } from './actions.js'
 
@@ -59,14 +60,15 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const admin = createAdminClient()
   const { data: order } = await admin.from('orders').select('*, deliveries(*)').eq('id', id).maybeSingle()
   if (!order || (order.user_id !== user.id && !session.isAdmin)) notFound()
-  const { data: reports } = await admin.from('delivery_reports').select('delivery_id, status').eq('order_id', id)
-  // Other meals bought in the same basket (one payment).
-  const { data: siblings } = order.checkout_id
-    ? await admin.from('orders').select('id, order_number, plan_name').eq('checkout_id', order.checkout_id).neq('id', order.id).eq('user_id', order.user_id)
-    : { data: [] }
-
   const deliveries = [...order.deliveries].sort((a, b) => a.delivery_date.localeCompare(b.delivery_date) || a.created_at.localeCompare(b.created_at))
-  const photos = await signedPhotoUrls(admin, deliveries.map((d) => d.proof_path))
+  const [{ data: reports }, { data: siblings }, photos] = await Promise.all([
+    admin.from('delivery_reports').select('delivery_id, status').eq('order_id', id),
+    // Other meals bought in the same basket (one payment).
+    order.checkout_id
+      ? admin.from('orders').select('id, order_number, plan_name').eq('checkout_id', order.checkout_id).neq('id', order.id).eq('user_id', order.user_id)
+      : { data: [] },
+    signedPhotoUrls(admin, deliveries.map((d) => d.proof_path)),
+  ])
   const today = todayIST()
   const active =
     deliveries.find((d) => d.status === 'out_for_delivery') ??
@@ -178,12 +180,12 @@ export default async function OrderDetailPage({ params, searchParams }) {
                     <span>Resume from</span>
                     <input type="date" name="from" min={firstChangeableDate()} defaultValue={firstChangeableDate()} required />
                   </label>
-                  <button className="button button-small" type="submit">Resume plan</button>
+                  <SubmitButton className="button button-small">Resume plan</SubmitButton>
                 </form>
               ) : (
                 <form action={pausePlan}>
                   <input type="hidden" name="order_id" value={order.id} />
-                  <button className="button button-small button-outline" type="submit">Pause plan</button>
+                  <SubmitButton className="button button-small button-outline">Pause plan</SubmitButton>
                 </form>
               )}
               <form action={changeSlot} className="app-inline-form">
@@ -194,7 +196,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
                     {meal.slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                   </select>
                 </label>
-                <button className="button button-small button-cream" type="submit">Change slot</button>
+                <SubmitButton className="button button-small button-cream">Change slot</SubmitButton>
               </form>
             </div>
           </section>
@@ -224,7 +226,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
                   )}
                   {photos[d.proof_path] && (
                     <a className="proof-thumb" href={photos[d.proof_path]} target="_blank" rel="noreferrer">
-                      <img src={photos[d.proof_path]} alt="Photo of your box at the drop point" />
+                      <img src={photos[d.proof_path]} alt="Photo of your box at the drop point" width={64} height={64} loading="lazy" decoding="async" />
                     </a>
                   )}
                   <div className="delivery-actions">
@@ -232,7 +234,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
                       <form action={skipBox}>
                         <input type="hidden" name="order_id" value={order.id} />
                         <input type="hidden" name="delivery_id" value={d.id} />
-                        <button className="app-linkbutton" type="submit">Skip this day</button>
+                        <SubmitButton className="app-linkbutton">Skip this day</SubmitButton>
                       </form>
                     )}
                     {openReports.has(d.id) && <small className="app-muted"><ShieldAlert size={14} aria-hidden="true" /> Reported. We’re on it.</small>}
@@ -250,7 +252,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
                           </fieldset>
                           <label className="app-field"><span>Note (optional)</span><input name="note" maxLength={400} /></label>
                           <label className="app-field"><span>Photo (optional)</span><input type="file" name="photo" accept="image/*" /></label>
-                          <button className="button button-small" type="submit">Send report</button>
+                          <SubmitButton className="button button-small">Send report</SubmitButton>
                         </form>
                       </details>
                     )}

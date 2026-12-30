@@ -4,6 +4,7 @@
 import { createAdminClient } from './supabase/server.js'
 import { clientIp } from './requestInfo.js'
 import { EVENTS, logEvent } from './securityLog.js'
+import { log } from './log.js'
 
 // name: { max hits, per window (seconds) }. Tuned for a single kitchen's real traffic.
 export const LIMITS = {
@@ -39,7 +40,7 @@ export async function rateLimit(name, who = 'ip') {
       p_window_seconds: rule.window,
     })
     if (error) {
-      console.warn('rate limiter unavailable', error.message)
+      log.warn('rate_limiter_unavailable', { limit: name, error })
       return null
     }
     if (data > 0) {
@@ -48,7 +49,7 @@ export async function rateLimit(name, who = 'ip') {
     }
     return null
   } catch (error) {
-    console.warn('rate limiter failed', error?.message)
+    log.warn('rate_limiter_unavailable', { limit: name, error })
     return null
   }
 }

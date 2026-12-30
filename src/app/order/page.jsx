@@ -4,7 +4,7 @@ import { getSession } from '../../lib/auth.js'
 import { createAdminClient, supabaseConfigured } from '../../lib/supabase/server.js'
 import { DELIVERY_RADIUS_KM, KITCHEN } from '../../lib/config.js'
 import { MENUS } from '../../lib/catalog.js'
-import { loadClosedDates, loadExtras } from '../../lib/orderData.js'
+import { closedDatesForDisplay, extrasForDisplay } from '../../lib/orderData.js'
 import { addDays, todayIST } from '../../lib/dates.js'
 import { MAX_DELIVERY_KM } from '../../lib/rules.js'
 import { bowls } from '../../siteData.js'
@@ -32,9 +32,10 @@ export default async function OrderPage({ searchParams }) {
   await connection()
   if (!supabaseConfigured()) redirect('/setup-needed')
   const params = await searchParams
-  const session = await getSession()
   const admin = createAdminClient()
-  const [closed, extras] = await Promise.all([loadClosedDates(admin), loadExtras(admin)])
+  const [session, closedDates, extrasRows] = await Promise.all([getSession(), closedDatesForDisplay(admin), extrasForDisplay(admin)])
+  const closed = closedDates ?? []
+  const extras = extrasRows ?? []
 
   const initial = initialFromParams(params)
 

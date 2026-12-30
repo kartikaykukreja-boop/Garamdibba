@@ -5,12 +5,13 @@ import { actionSession } from '../../../lib/auth.js'
 import { createAdminClient } from '../../../lib/supabase/server.js'
 import { dishFor } from '../../../lib/catalog.js'
 import { canSkip, formatDate, isValidYmd, planDates, windowEnd } from '../../../lib/dates.js'
-import { loadClosedDates, nextCreditSlot, slotLoad, uploadPhoto } from '../../../lib/orderData.js'
+import { loadClosedDates, nextCreditSlot, slotLoadByDate, uploadPhoto } from '../../../lib/orderData.js'
 import { slotAllowed } from '../../../lib/slots.js'
 import { notify } from '../../../lib/notify.js'
 import { MEALS, REPORT_REASONS, REPORT_WINDOW_MINUTES } from '../../../lib/rules.js'
 import { clean } from '../../../lib/validate.js'
 import { rateLimit } from '../../../lib/rateLimit.js'
+import { log } from '../../../lib/log.js'
 
 const UUID = /^[0-9a-f-]{36}$/i
 
@@ -42,7 +43,7 @@ export async function skipBox(formData) {
   if (order.valid_until && next.date > order.valid_until) back(orderId, 'err=validity')
   const { data: newId, error } = await admin.rpc('skip_delivery', { p_delivery_id: d.id, p_new_date: next.date, p_item: next.item })
   if (error || !newId) {
-    if (error) console.error('skip_delivery failed', error)
+    if (error) log.error('skip_failed', { error, delivery: d.id })
     back(orderId, 'err=generic')
   }
   await notify('skip_confirmed', { phone: order.customer_phone, date: formatDate(d.delivery_date), lastDate: formatDate(next.date) })
@@ -87,12 +88,20 @@ export async function resumePlan(formData) {
   if (dates.length < rows.length) back(orderId, 'err=generic')
   if (order.valid_until && dates.at(-1) > order.valid_until) back(orderId, 'err=validity')
 
-  for (const [i, row] of rows.entries()) {
-    await admin
-      .from('deliveries')
-      .update({ status: 'scheduled', delivery_date: dates[i], item_name: dishFor(order.menu, dates[i], order.bowl_choice).label })
-      .eq('id', row.id)
-      .eq('status', 'paused')
+  const updates = await Promise.all(
+    rows.map((row, i) =>
+      admin
+        .from('deliveries')
+        .update({ status: 'scheduled', delivery_date: dates[i], item_name: dishFor(order.menu, dates[i], order.bowl_choice).label })
+        .eq('id', row.id)
+        .eq('status', 'paused'),
+    ),
+  )
+  const failed = updates.find((u) => u.error)
+  if (failed) {
+    // Boxes that did move are fine; the rest stay paused, so Resume can be tapped again.
+    log.error('resume_failed', { error: failed.error, order: orderId })
+    back(orderId, 'err=generic')
   }
   back(orderId, 'msg=resumed')
 }
@@ -105,9 +114,10 @@ export async function changeSlot(formData) {
   if (!MEALS[order.meal]?.slots.some((s) => s.id === slot)) back(orderId, 'err=generic')
   const { data: rows } = await admin.from('deliveries').select('id, delivery_date').eq('order_id', orderId).in('status', ['scheduled', 'paused'])
   const changeable = (rows ?? []).filter((r) => canSkip(r.delivery_date))
-  for (const date of new Set(changeable.map((r) => r.delivery_date))) {
-    const load = await slotLoad(admin, date, order.meal)
-    if (!slotAllowed({ meal: order.meal, date, roadKm: order.road_km == null ? null : Number(order.road_km), load }, slot)) {
+  const dates = [...new Set(changeable.map((r) => r.delivery_date))]
+  const loads = dates.length ? await slotLoadByDate(admin, dates, order.meal, slot) : {}
+  for (const date of dates) {
+    if (!slotAllowed({ meal: order.meal, date, roadKm: order.road_km == null ? null : Number(order.road_km), load: loads[date] }, slot)) {
       back(orderId, 'err=slot_full')
     }
   }

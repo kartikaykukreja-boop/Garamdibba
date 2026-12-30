@@ -1,6 +1,7 @@
 import { verifyWebhookSignature } from '../../../../lib/razorpay.js'
 import { settleRazorpayPayment } from '../../../../lib/payments.js'
 import { EVENTS, logEvent } from '../../../../lib/securityLog.js'
+import { log } from '../../../../lib/log.js'
 
 // Razorpay calls this after a payment succeeds, even if the customer closed the tab
 // before the browser could confirm it. Set it up in Razorpay → Settings → Webhooks.
@@ -43,7 +44,7 @@ export async function POST(request) {
     // A mismatch (wrong amount, not captured…) is logged and not retried.
     return Response.json({ ok: true, result: result.error ? 'rejected' : result.already ? 'duplicate' : result.kind })
   } catch (error) {
-    console.error('Razorpay webhook failed', error)
+    log.error('webhook_failed', { error, razorpay_order: payment.order_id })
     return new Response('Retry later', { status: 500 })
   }
 }

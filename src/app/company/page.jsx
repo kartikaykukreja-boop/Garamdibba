@@ -4,6 +4,9 @@ import { formatDateTime, todayIST } from '../../lib/dates.js'
 import { rupees } from '../../lib/status.js'
 import AccountNav from '../../components/AccountNav.jsx'
 import Flash from '../../components/Flash.jsx'
+import Pagination from '../../components/Pagination.jsx'
+import SubmitButton from '../../components/SubmitButton.jsx'
+import { pageRange, pageRows } from '../../lib/paging.js'
 import TopUp from './TopUp.jsx'
 import { regenerateCode, removeMember, setMemberRole, updateLimits } from './actions.js'
 
@@ -23,18 +26,22 @@ const MESSAGES = {
 
 const KIND_LABEL = { topup: 'Top-up', order: 'Order', refund: 'Refund', adjustment: 'Adjustment' }
 
+const HISTORY_PER_PAGE = 20
+
 export default async function CompanyPage({ searchParams }) {
   const params = await searchParams
+  const { page, from, to } = pageRange(params.page, HISTORY_PER_PAGE)
   const { user, profile } = await requireHr('/company')
   const admin = createAdminClient()
   const monthStart = `${todayIST().slice(0, 7)}-01T00:00:00+05:30`
 
-  const [{ data: company }, { data: members }, { data: monthTx }, { data: recentTx }] = await Promise.all([
+  const [{ data: company }, { data: members }, { data: monthTx }, { data: txRows }] = await Promise.all([
     admin.from('companies').select('*').eq('id', profile.company_id).single(),
     admin.from('profiles').select('id, email, full_name, phone, company_role').eq('company_id', profile.company_id).order('full_name'),
     admin.from('company_transactions').select('user_id, amount, kind').eq('company_id', profile.company_id).in('kind', ['order', 'refund']).gte('created_at', monthStart),
-    admin.from('company_transactions').select('*, person:profiles(full_name, email)').eq('company_id', profile.company_id).order('created_at', { ascending: false }).limit(40),
+    admin.from('company_transactions').select('*, person:profiles(full_name, email)').eq('company_id', profile.company_id).order('created_at', { ascending: false }).order('id').range(from, to),
   ])
+  const { rows: recentTx, hasMore } = pageRows(txRows, HISTORY_PER_PAGE)
 
   const spendBy = new Map()
   let monthSpend = 0
@@ -62,7 +69,7 @@ export default async function CompanyPage({ searchParams }) {
           </div>
           <div className="stat-tile"><span>Employees</span><strong>{members?.length ?? 0}</strong></div>
           <div className="stat-tile"><span>Join code</span><strong className="join-code">{company.join_code}</strong>
-            <form action={regenerateCode}><button className="app-linkbutton" type="submit">Make a new code</button></form>
+            <form action={regenerateCode}><SubmitButton className="app-linkbutton">Make a new code</SubmitButton></form>
           </div>
         </div>
 
@@ -84,7 +91,7 @@ export default async function CompanyPage({ searchParams }) {
                 <input name="employee_monthly_limit" inputMode="numeric" defaultValue={company.employee_monthly_limit ?? ''} placeholder="No limit" />
               </label>
               <p className="app-hint">Orders are blocked once a limit or the budget runs out. Employees can still pay themselves.</p>
-              <button className="button button-small" type="submit">Save limits</button>
+              <SubmitButton className="button button-small">Save limits</SubmitButton>
             </form>
           </section>
         </div>
@@ -113,14 +120,14 @@ export default async function CompanyPage({ searchParams }) {
                           <option value="employee">Employee</option>
                           <option value="hr">HR admin</option>
                         </select>
-                        <button className="app-linkbutton" type="submit">Save</button>
+                        <SubmitButton className="app-linkbutton">Save</SubmitButton>
                       </form>
                     </td>
                     <td>
                       {m.id !== user.id && (
                         <form action={removeMember}>
                           <input type="hidden" name="user_id" value={m.id} />
-                          <button className="app-linkbutton app-danger" type="submit">Remove</button>
+                          <SubmitButton className="app-linkbutton app-danger">Remove</SubmitButton>
                         </form>
                       )}
                     </td>
@@ -139,7 +146,7 @@ export default async function CompanyPage({ searchParams }) {
                 <tr><th>When</th><th>What</th><th>Who</th><th className="num">Amount</th><th className="num">Balance</th></tr>
               </thead>
               <tbody>
-                {recentTx?.map((tx) => (
+                {recentTx.map((tx) => (
                   <tr key={tx.id}>
                     <td>{formatDateTime(tx.created_at)}</td>
                     <td>{KIND_LABEL[tx.kind]}{tx.note && <small className="app-muted"> · {tx.note}</small>}</td>
@@ -150,12 +157,13 @@ export default async function CompanyPage({ searchParams }) {
                     <td className="num">{rupees(tx.balance_after)}</td>
                   </tr>
                 ))}
-                {!recentTx?.length && (
-                  <tr><td colSpan={5} className="app-muted">No activity yet. Add money to get started.</td></tr>
+                {!recentTx.length && (
+                  <tr><td colSpan={5} className="app-muted">{page > 1 ? 'No older activity.' : 'No activity yet. Add money to get started.'}</td></tr>
                 )}
               </tbody>
             </table>
           </div>
+          <Pagination page={page} hasMore={hasMore} href={(n) => `/company?page=${n}`} label="Budget history pages" />
         </section>
       </div>
     </main>

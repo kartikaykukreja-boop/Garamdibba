@@ -147,7 +147,7 @@
 
 .policy-hinglish {
   color: var(--red);
-  font-family: 'Kalam', cursive;
+  font-family: var(--font-hand), cursive;
   font-size: 1.1rem;
 }
 

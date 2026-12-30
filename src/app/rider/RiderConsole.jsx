@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useOptimistic, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera, CircleCheck, CupSoda, MapPin, Navigation, Phone, Radio, TriangleAlert, X } from 'lucide-react'
 import { getBrowserClient } from '../../lib/supabase/browser.js'
@@ -138,7 +138,7 @@ function DeliverPanel({ delivery, onDone }) {
     }
     const small = await compress(photo)
     if (small) form.set('photo', small)
-    const response = await markDelivered(form)
+    const response = await markDelivered(form).catch(() => ({ error: 'No connection, so that wasn’t saved. Please try again.' }))
     setBusy(false)
     if (response.error) return setError(response.error)
     onDone()
@@ -169,35 +169,42 @@ function DeliverPanel({ delivery, onDone }) {
   )
 }
 
-export default function RiderConsole({ riderId, deliveries }) {
+export default function RiderConsole({ riderId, deliveries: saved }) {
   const router = useRouter()
+  // A tapped card changes at once. If the server refuses, it goes back and the error is shown.
+  const [deliveries, showStatus] = useOptimistic(saved, (list, { id, status }) => list.map((d) => (d.id === id ? { ...d, status } : d)))
   const { sharing, info, start, stop } = useLocationSharing(riderId)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
-  const hasLive = deliveries.some((d) => d.status === 'out_for_delivery')
+  const hasLive = saved.some((d) => d.status === 'out_for_delivery')
 
   // Keep sharing on while any drop is still out for delivery (e.g. after a page reload).
   useEffect(() => {
     if (hasLive && !sharing) start()
   }, [hasLive]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function pickUp(id) {
+  function change(id, status, action) {
     setBusyId(id)
     setError('')
-    start()
-    const result = await startDelivery(id)
-    setBusyId(null)
-    if (result.error) setError(result.error)
-    router.refresh()
+    startTransition(async () => {
+      showStatus({ id, status })
+      const result = await action(id).catch(() => ({ error: 'No connection, so that wasn’t saved. Please try again.' }))
+      startTransition(() => {
+        setBusyId(null)
+        if (result.error) setError(result.error)
+        router.refresh()
+      })
+    })
   }
 
-  async function missed(id) {
+  function pickUp(id) {
+    start()
+    change(id, 'out_for_delivery', startDelivery)
+  }
+
+  function missed(id) {
     if (!window.confirm('Couldn’t deliver this box? The customer keeps the credit and gets a make-up box.')) return
-    setBusyId(id)
-    const result = await markMissed(id)
-    setBusyId(null)
-    if (result.error) setError(result.error)
-    router.refresh()
+    change(id, 'missed', markMissed)
   }
 
   return (

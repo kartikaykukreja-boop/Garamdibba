@@ -1,0 +1,49 @@
+# After each production deployment, checks the live site and goes back to the previous
+# deployment if it's broken. Setup (once), in GitHub → Settings → Secrets and variables → Actions:
+#   secret VERCEL_TOKEN        Vercel → Account Settings → Tokens
+#   secret VERCEL_PROJECT_ID   Vercel → Project → Settings → General
+#   secret VERCEL_TEAM_ID      Vercel → Team → Settings (leave out for a personal account)
+#   variable AUTO_ROLLBACK = true
+# After a rollback Vercel stops publishing new pushes to garamdibba.com until you promote a
+# deployment: Vercel → Project → the "Manage" button on the production tile.
+name: Roll back a broken deployment
+on: deployment_status
+permissions:
+  contents: read
+concurrency:
+  group: production-check
+jobs:
+  check:
+    if: vars.AUTO_ROLLBACK == 'true' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SHA: ${{ github.event.deployment.sha }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PROJECT: ${{ secrets.VERCEL_PROJECT_ID }}
+      TEAM: ${{ secrets.VERCEL_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the live site
+        id: smoke
+        continue-on-error: true
+        run: BASE_URL=https://garamdibba.com EXPECT_RELEASE="$SHA" node scripts/smoke.mjs
+      - name: Roll back
+        if: steps.smoke.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          curl -fsS -G https://api.vercel.com/v6/deployments \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            --data-urlencode "projectId=$PROJECT" ${TEAM:+--data-urlencode "teamId=$TEAM"} \
+            -d target=production -d state=READY -d limit=20 > deployments.json
+          previous=$(jq -r --arg sha "$SHA" '[.deployments[] | select(.meta.githubCommitSha != $sha)][0].url // empty' deployments.json)
+          if [ -z "$previous" ]; then echo "::error::The site is broken and there is no earlier deployment to return to."; exit 1; fi
+          npx --yes vercel@latest rollback "https://$previous" --yes --timeout 5m --token "$VERCEL_TOKEN" ${TEAM:+--scope "$TEAM"}
+      - name: Report
+        if: steps.smoke.outcome == 'failure'
+        run: |
+          echo "::error::Deployment $SHA was broken, so production was rolled back. Fix it, then promote the fixed deployment in Vercel."
+          exit 1

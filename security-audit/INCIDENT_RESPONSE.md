@@ -38,6 +38,30 @@ Keep this short list where both admins can find it. First, stay calm and write d
 1. Vercel → Deployments → **Promote the last working deployment** (instant rollback).
 2. Check Supabase status and Razorpay status pages.
 3. Tell customers on WhatsApp to order by message until it's fixed.
+4. After any rollback, manual or automatic, new pushes don't go live until you promote a deployment: Vercel → Project → the production tile.
+5. Vercel → Logs are JSON. Every line from one request has the same `trace`, so search for that value to see the whole story.
+
+## 6. Restore the database from a backup
+Try Supabase → Database → Backups → Restore first: it is simpler and more complete. Use the nightly copy from GitHub when that isn't possible, for example if the project was deleted. **These steps have not been rehearsed: practise them once on an empty test project.**
+
+1. GitHub → Actions → Database backup → the newest good run → download `database-backup`, and unzip it.
+2. Create a **new, empty** Supabase project and run `supabase/schema.sql` in its SQL Editor. Never point the next steps at a project that has data in it: step 4 empties the tables.
+3. Open the backup and turn it into SQL (needs GnuPG and the PostgreSQL 17 tools):
+   ```
+   gpg --output db.dump --decrypt garamdibba-DATE.dump.gpg
+   pg_restore --data-only --schema=auth --table=users --table=identities --file=auth.sql db.dump
+   pg_restore --data-only --schema=public --file=public.sql db.dump
+   ```
+4. Load it, with the new project's connection string (Connect → Session pooler). It is all or nothing: on an error, nothing is changed.
+   ```
+   psql "NEW_DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 \
+     -c "do \$\$ declare t text; begin for t in select tablename from pg_tables where schemaname = 'public' loop execute format('truncate public.%I cascade', t); end loop; end \$\$" \
+     -c "set session_replication_role = replica" \
+     -f auth.sql -f public.sql
+   ```
+5. Compare the number of orders, customers and companies with what you expect. Then put the new project's URL and keys in Vercel, repeat the Supabase steps in PRODUCTION_CHECKLIST.md, and redeploy. Everyone signs in again.
+6. Orders and payments made after the backup are missing. Match them against Razorpay → Payments (see Reconciliation).
+7. Delete `db.dump`, `auth.sql` and `public.sql`: they hold customer data. Delivery photos are not in this backup.
 
 ## Reconciliation (weekly, 10 minutes)
 - Razorpay captured payments for the week vs. Kitchen admin orders: every captured payment should map to confirmed orders with the same total (baskets share one payment).

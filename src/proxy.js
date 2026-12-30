@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { cookieOptions } from './lib/supabase/cookies.js'
+
+// Signed-out visitors are sent to sign in from here, before the page starts streaming its
+// skeleton. The pages and server actions still check the session and role themselves.
+const SIGNED_IN_ONLY = /^\/(orders|account|company|rider|admin)(\/|$)/
 
 // Keeps the Supabase login session fresh on account pages.
 // Marketing pages are not matched, so they stay fully static.
@@ -11,6 +16,8 @@ export async function proxy(request) {
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions,
+      global: { fetch: (url, init = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(8000) }) },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, headers) {
@@ -24,7 +31,18 @@ export async function proxy(request) {
   )
 
   // Refreshes an expired access token. Do not remove.
-  await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  // Only page views: a server action (POST) reports an expired session in its own reply.
+  if (!user && request.method === 'GET' && SIGNED_IN_ONLY.test(request.nextUrl.pathname)) {
+    const login = new URL('/login', request.url)
+    login.searchParams.set('next', request.nextUrl.pathname)
+    const redirect = NextResponse.redirect(login)
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    return redirect
+  }
   return response
 }
 

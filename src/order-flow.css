@@ -126,7 +126,7 @@
 .of-title {
   margin: 0 0 6px;
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: clamp(1.45rem, 3vw, 1.9rem);
   line-height: 1.1;
 }
@@ -134,7 +134,7 @@
 .of-subtitle {
   margin: 22px 0 10px;
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.15rem;
   line-height: 1.2;
 }
@@ -253,7 +253,7 @@
 
 .of-menu-body strong {
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.3rem;
   line-height: 1.1;
 }
@@ -275,7 +275,7 @@
 .of-from {
   margin-top: 2px;
   color: var(--red);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.05rem;
   font-weight: 800;
 }
@@ -327,7 +327,7 @@
 }
 
 .of-bowl strong {
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 0.98rem;
   line-height: 1.1;
 }
@@ -399,13 +399,13 @@
 
 .of-plan strong {
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.1rem;
 }
 
 .of-plan-price {
   color: var(--red);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.7rem;
   font-weight: 800;
   line-height: 1;
@@ -779,7 +779,7 @@
 .of-fieldset legend {
   padding: 0 6px;
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.05rem;
   font-weight: 700;
 }
@@ -904,7 +904,7 @@
 }
 
 .of-review-hero strong {
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.6rem;
   line-height: 1.05;
 }
@@ -946,7 +946,7 @@
 
 .of-line-total b {
   color: var(--red);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.6rem;
   line-height: 1;
 }
@@ -1074,7 +1074,7 @@
 
 .of-bar-total strong {
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.45rem;
 }
 
@@ -1104,7 +1104,7 @@
 .of-summary-title {
   margin: 0 0 8px;
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.25rem;
 }
 
@@ -1139,7 +1139,7 @@
 
 .of-summary-total strong {
   color: var(--red);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.5rem;
   line-height: 1;
 }
@@ -1257,7 +1257,7 @@
 
 .box-tracker-title strong {
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.2rem;
 }
 
@@ -1651,7 +1651,7 @@
 
 .of-basket-copy strong {
   color: var(--masala);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.05rem;
   line-height: 1.15;
 }
@@ -1669,7 +1669,7 @@
 
 .of-basket b {
   color: var(--red);
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-heading), sans-serif;
   font-size: 1.1rem;
 }
 

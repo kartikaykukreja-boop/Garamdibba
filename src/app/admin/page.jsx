@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { requireRole } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
@@ -9,6 +10,12 @@ import { HANDOFFS, MEALS, MEAL_ORDER, PREFERENCES, REPORT_REASONS, SLOT_CAPACITY
 import StatusPill from '../../components/StatusPill.jsx'
 import AccountNav from '../../components/AccountNav.jsx'
 import Flash from '../../components/Flash.jsx'
+import Pagination from '../../components/Pagination.jsx'
+import SubmitButton from '../../components/SubmitButton.jsx'
+import { CardSkeleton } from '../../components/Skeleton.jsx'
+import { pageRange, pageRows } from '../../lib/paging.js'
+import { searchTerm } from '../../lib/validate.js'
+import UserSearch from './UserSearch.jsx'
 import {
   addClosedDate,
   adjustWallet,
@@ -64,7 +71,7 @@ const NEXT_STEP = {
   preparing: { status: 'out_for_delivery', label: 'Mark out for delivery' },
 }
 
-const HANDOFF_SHORT =Object.fromEntries(HANDOFFS.map((h) => [h.id, h.short]))
+const HANDOFF_SHORT = Object.fromEntries(HANDOFFS.map((h) => [h.id, h.short]))
 const PREF_LABEL = Object.fromEntries(PREFERENCES.map((p) => [p.id, p.label]))
 
 export default async function AdminPage({ searchParams }) {
@@ -73,6 +80,7 @@ export default async function AdminPage({ searchParams }) {
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab : 'deliveries'
   const date = isValidYmd(params.date) ? params.date : todayIST()
   const meal = MEALS[params.meal] ? params.meal : 'all'
+  const query = searchTerm(params.q)
   const admin = createAdminClient()
   const [{ data: riders }, { count: openReports }] = await Promise.all([
     admin.from('profiles').select('id, full_name, email, role').in('role', ['rider', 'admin']).order('full_name'),
@@ -104,13 +112,15 @@ export default async function AdminPage({ searchParams }) {
         </nav>
 
         <div className="admin-body">
+          <Suspense key={`${tab}-${date}-${meal}-${params.page}-${params.unpaid}`} fallback={<CardSkeleton lines={8} />}>
           {tab === 'deliveries' && <DeliveriesTab admin={admin} date={date} meal={meal} riders={riders ?? []} />}
-          {tab === 'orders' && <OrdersTab admin={admin} showUnpaid={params.unpaid === '1'} />}
-          {tab === 'reports' && <ReportsTab admin={admin} />}
+          {tab === 'orders' && <OrdersTab admin={admin} showUnpaid={params.unpaid === '1'} page={params.page} />}
+          {tab === 'reports' && <ReportsTab admin={admin} page={params.page} />}
           {tab === 'catalog' && <CatalogTab admin={admin} />}
-          {tab === 'waitlist' && <WaitlistTab admin={admin} />}
+          {tab === 'waitlist' && <WaitlistTab admin={admin} page={params.page} />}
           {tab === 'companies' && <CompaniesTab admin={admin} />}
-          {tab === 'users' && <UsersTab admin={admin} query={params.q ?? ''} riders={riders ?? []} myId={profile.id} />}
+          {tab === 'users' && <UsersTab admin={admin} query={query} riders={riders ?? []} myId={profile.id} page={params.page} />}
+          </Suspense>
         </div>
       </div>
     </main>
@@ -177,7 +187,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
             {MEAL_ORDER.map((m) => <option key={m} value={m}>{MEALS[m].label}</option>)}
           </select>
         </label>
-        <button className="button button-small button-cream" type="submit">Show</button>
+        <SubmitButton className="button button-small button-cream">Show</SubmitButton>
       </form>
 
       <div className="stat-row">
@@ -223,13 +233,13 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
           <form action={bulkPreparing} className="app-form">
             <input type="hidden" name="date" value={date} />
             <input type="hidden" name="back" value={backTo} />
-            <button className="button button-small" type="submit">Mark all scheduled as “being prepared”</button>
+            <SubmitButton className="button button-small">Mark all scheduled as “being prepared”</SubmitButton>
           </form>
           <form action={bulkAssign} className="app-inline-form">
             <input type="hidden" name="date" value={date} />
             <input type="hidden" name="back" value={backTo} />
             <RiderSelect riders={riders} label="Rider for all unassigned deliveries" />
-            <button className="button button-small" type="submit">Assign all unassigned</button>
+            <SubmitButton className="button button-small">Assign all unassigned</SubmitButton>
           </form>
           {!riders.length && <p className="app-hint">No riders yet. Make someone a rider in “Users & riders”.</p>}
           <h3 className="of-subtitle">Riders today</h3>
@@ -278,7 +288,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                           <input type="hidden" name="delivery_id" value={d.id} />
                           <input type="hidden" name="back" value={backTo} />
                           <input type="hidden" name="status" value={NEXT_STEP[d.status].status} />
-                          <button className="button button-small" type="submit">{NEXT_STEP[d.status].label}</button>
+                          <SubmitButton className="button button-small">{NEXT_STEP[d.status].label}</SubmitButton>
                         </form>
                       )}
                       <form action={setDeliveryStatus} className="app-row-form">
@@ -287,7 +297,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                         <select name="status" defaultValue={d.status} aria-label={`Status for order ${o.order_number}`}>
                           {Object.entries(DELIVERY_STATUS).map(([value, { label }]) => <option key={value} value={value} disabled={['skipped', 'missed'].includes(value)}>{label}</option>)}
                         </select>
-                        <button className="app-linkbutton" type="submit">Save</button>
+                        <SubmitButton className="app-linkbutton">Save</SubmitButton>
                       </form>
                       {d.delivered_at && (
                         <small className="app-muted">
@@ -299,7 +309,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                         <form action={markMissedAdmin}>
                           <input type="hidden" name="delivery_id" value={d.id} />
                           <input type="hidden" name="back" value={backTo} />
-                          <button className="app-linkbutton app-danger" type="submit">Missed → make-up</button>
+                          <SubmitButton className="app-linkbutton app-danger">Missed → make-up</SubmitButton>
                         </form>
                       )}
                     </td>
@@ -308,7 +318,7 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                         <input type="hidden" name="delivery_id" value={d.id} />
                         <input type="hidden" name="back" value={backTo} />
                         <RiderSelect riders={riders} value={d.rider_id} label={`Rider for order ${o.order_number}`} />
-                        <button className="app-linkbutton" type="submit">Save</button>
+                        <SubmitButton className="app-linkbutton">Save</SubmitButton>
                       </form>
                     </td>
                   </tr>
@@ -323,12 +333,17 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
   )
 }
 
-async function OrdersTab({ admin, showUnpaid }) {
+const ORDERS_PER_PAGE = 25
+
+async function OrdersTab({ admin, showUnpaid, page: pageParam }) {
+  const { page, from, to } = pageRange(pageParam, ORDERS_PER_PAGE)
   let query = admin
     .from('orders')
     .select('id, order_number, customer_name, customer_phone, plan_name, quantity, total, delivery_fee, extras_total, meal, slot, payment_method, status, created_at, paid_at, refund_due, razorpay_payment_id, company:companies(name)')
   if (!showUnpaid) query = query.neq('status', 'pending_payment')
-  const { data: orders } = await query.order('created_at', { ascending: false }).limit(100)
+  const { data } = await query.order('created_at', { ascending: false }).order('id').range(from, to)
+  const { rows: orders, hasMore } = pageRows(data, ORDERS_PER_PAGE)
+  const pageHref = (n) => `/admin?tab=orders${showUnpaid ? '&unpaid=1' : ''}&page=${n}`
 
   return (
     <section className="app-card">
@@ -343,7 +358,7 @@ async function OrdersTab({ admin, showUnpaid }) {
             <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Plan</th><th className="num">Total</th><th>Payment</th><th>Paid via</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {orders?.map((o) => (
+            {orders.map((o) => (
               <tr key={o.id} className={o.status === 'pending_payment' ? 'is-muted' : undefined}>
                 <td><Link href={`/orders/${o.id}`}>#{o.order_number}</Link></td>
                 <td><strong>{timeAgo(o.created_at)}</strong><br /><small className="app-muted">{formatDateTime(o.created_at)}</small></td>
@@ -363,37 +378,50 @@ async function OrdersTab({ admin, showUnpaid }) {
                   {o.status === 'confirmed' && (
                     <form action={cancelOrder}>
                       <input type="hidden" name="order_id" value={o.id} />
-                      <input type="hidden" name="back" value="/admin?tab=orders" />
-                      <button className="app-linkbutton app-danger" type="submit">Cancel remaining</button>
+                      <input type="hidden" name="back" value={pageHref(page)} />
+                      <SubmitButton className="app-linkbutton app-danger">Cancel remaining</SubmitButton>
                     </form>
                   )}
                 </td>
               </tr>
             ))}
-            {!orders?.length && <tr><td colSpan={9} className="app-muted">No orders yet.</td></tr>}
+            {!orders.length && <tr><td colSpan={9} className="app-muted">{page > 1 ? 'No older orders.' : 'No orders yet. New orders appear here once they’re paid.'}</td></tr>}
           </tbody>
         </table>
       </div>
+      <Pagination page={page} hasMore={hasMore} href={pageHref} label="Order pages" />
       {showUnpaid && <p className="app-hint">Unpaid orders are checkouts where the customer opened Razorpay but didn’t finish paying. Nothing is cooked for them.</p>}
       <p className="app-hint">Cancelling refunds unused credits minus the plan discount (used meals are re-priced at the single-meal price), plus unused delivery fees and add-ons.</p>
     </section>
   )
 }
 
-async function ReportsTab({ admin }) {
-  const { data: reports } = await admin
+const REPORTS_PER_PAGE = 15
+
+async function ReportsTab({ admin, page: pageParam }) {
+  const { page, from, to } = pageRange(pageParam, REPORTS_PER_PAGE)
+  const reportsQuery = admin
     .from('delivery_reports')
     .select('id, reason, note, photo_path, status, resolution_note, created_at, resolved_at, user_id, rider_id, delivery:deliveries(id, delivery_date, meal, slot, item_name, delivered_at, handoff_result, proof_path, proof_distance_m), order:orders(id, order_number, customer_name, customer_phone, address_line, boxes), rider:profiles!delivery_reports_rider_id_fkey(full_name, email)')
     .order('created_at', { ascending: false })
+    .order('id')
+    .range(from, to)
+  // Repeats are looked for across the last 60 reports, whichever page is open.
+  const recentQuery = admin
+    .from('delivery_reports')
+    .select('rider_id, order:orders(address_line), rider:profiles!delivery_reports_rider_id_fkey(full_name, email)')
+    .order('created_at', { ascending: false })
     .limit(60)
-  const list = reports ?? []
+  const [{ data }, { data: recent }] = await Promise.all([reportsQuery, recentQuery])
+  const { rows: list, hasMore } = pageRows(data, REPORTS_PER_PAGE)
+  const pageHref = (n) => `/admin?tab=reports&page=${n}`
   const photos = await signedPhotoUrls(admin, list.flatMap((r) => [r.photo_path, r.delivery?.proof_path]))
   const reasonLabel = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label]))
 
   // Repeated reports from one address or against one rider, for review.
   const byAddress = new Map()
   const byRider = new Map()
-  for (const r of list) {
+  for (const r of recent ?? []) {
     byAddress.set(r.order?.address_line, (byAddress.get(r.order?.address_line) ?? 0) + 1)
     if (r.rider_id) byRider.set(r.rider?.full_name || r.rider?.email, (byRider.get(r.rider?.full_name || r.rider?.email) ?? 0) + 1)
   }
@@ -426,14 +454,14 @@ async function ReportsTab({ admin }) {
             {r.status === 'open' ? (
               <form action={resolveReport} className="app-inline-form">
                 <input type="hidden" name="report_id" value={r.id} />
-                <input type="hidden" name="back" value="/admin?tab=reports" />
+                <input type="hidden" name="back" value={pageHref(page)} />
                 <select name="outcome" defaultValue={r.order?.boxes > 1 ? 'make_up' : 'refund'} aria-label="Outcome">
                   <option value="make_up">Our mistake: make-up box (credit restored)</option>
                   <option value="refund">Our mistake: refund this box</option>
                   <option value="rejected">Left as the customer chose: close</option>
                 </select>
                 <input name="note" placeholder="Note (optional)" aria-label="Resolution note" />
-                <button className="button button-small" type="submit">Resolve</button>
+                <SubmitButton className="button button-small">Resolve</SubmitButton>
               </form>
             ) : (
               <p className="app-muted">Resolved {r.resolved_at && formatDateTime(r.resolved_at)}{r.resolution_note && ` · ${r.resolution_note}`}</p>
@@ -441,7 +469,8 @@ async function ReportsTab({ admin }) {
           </li>
         ))}
       </ul>
-      {!list.length && <div className="app-card app-empty"><p>No reports. 🎉</p></div>}
+      {!list.length && <div className="app-card app-empty"><p>{page > 1 ? 'No older reports.' : 'No reports. Customers can report a box from their order page if it doesn’t arrive.'}</p></div>}
+      <Pagination page={page} hasMore={hasMore} href={pageHref} label="Report pages" />
     </>
   )
 }
@@ -471,7 +500,7 @@ async function CatalogTab({ admin }) {
                       <input name="mrp" defaultValue={x.mrp ?? ''} inputMode="decimal" className="input-short" aria-label={`MRP of ${x.name}`} />
                       <input name="stock" defaultValue={x.stock ?? ''} inputMode="numeric" className="input-short" aria-label={`Stock of ${x.name}`} />
                       <label className="pref-check"><input type="checkbox" name="active" defaultChecked={x.active} /> Show</label>
-                      <button className="app-linkbutton" type="submit">Save</button>
+                      <SubmitButton className="app-linkbutton">Save</SubmitButton>
                     </form>
                   </td>
                 </tr>
@@ -489,7 +518,7 @@ async function CatalogTab({ admin }) {
           <input type="hidden" name="back" value="/admin?tab=catalog" />
           <input type="date" name="date" required aria-label="Closed date" min={todayIST()} />
           <input name="reason" placeholder="Reason, e.g. Diwali" aria-label="Reason" />
-          <button className="button button-small" type="submit">Close this day</button>
+          <SubmitButton className="button button-small">Close this day</SubmitButton>
         </form>
         <ul className="prep-list">
           {closed?.map((c) => (
@@ -498,7 +527,7 @@ async function CatalogTab({ admin }) {
               <form action={removeClosedDate}>
                 <input type="hidden" name="date" value={c.date} />
                 <input type="hidden" name="back" value="/admin?tab=catalog" />
-                <button className="app-linkbutton app-danger" type="submit">Reopen</button>
+                <SubmitButton className="app-linkbutton app-danger">Reopen</SubmitButton>
               </form>
             </li>
           ))}
@@ -510,17 +539,24 @@ async function CatalogTab({ admin }) {
   )
 }
 
-async function WaitlistTab({ admin }) {
-  const { data: rows } = await admin.from('waitlist').select('*').order('created_at', { ascending: false }).limit(200)
+const WAITLIST_PER_PAGE = 50
+
+async function WaitlistTab({ admin, page: pageParam }) {
+  const { page, from, to } = pageRange(pageParam, WAITLIST_PER_PAGE)
+  const [{ data }, { count }] = await Promise.all([
+    admin.from('waitlist').select('*').order('created_at', { ascending: false }).order('id').range(from, to),
+    admin.from('waitlist').select('id', { count: 'exact', head: true }),
+  ])
+  const { rows, hasMore } = pageRows(data, WAITLIST_PER_PAGE)
   return (
     <section className="app-card">
-      <h2 className="app-subtitle">Waitlist ({rows?.length ?? 0})</h2>
+      <h2 className="app-subtitle">Waitlist ({count ?? rows.length})</h2>
       <p className="app-muted">People outside the delivery zone. Use this to decide where to expand or open a pickup point.</p>
       <div className="table-wrap">
         <table className="app-table">
           <thead><tr><th>When</th><th>Name</th><th>Phone</th><th>Distance</th><th>Area</th></tr></thead>
           <tbody>
-            {rows?.map((w) => (
+            {rows.map((w) => (
               <tr key={w.id}>
                 <td>{formatDateTime(w.created_at)}</td>
                 <td>{w.name}</td>
@@ -529,10 +565,11 @@ async function WaitlistTab({ admin }) {
                 <td className="cell-wide">{w.address || '—'} · <a href={`https://www.google.com/maps?q=${w.lat},${w.lng}`} target="_blank" rel="noreferrer">map</a></td>
               </tr>
             ))}
-            {!rows?.length && <tr><td colSpan={5} className="app-muted">Nobody on the waitlist yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={5} className="app-muted">{page > 1 ? 'No older entries.' : 'Nobody on the waitlist yet.'}</td></tr>}
           </tbody>
         </table>
       </div>
+      <Pagination page={page} hasMore={hasMore} href={(n) => `/admin?tab=waitlist&page=${n}`} label="Waitlist pages" />
     </section>
   )
 }
@@ -565,7 +602,7 @@ async function CompaniesTab({ admin }) {
                     <input type="hidden" name="back" value="/admin?tab=companies" />
                     <input name="amount" inputMode="numeric" placeholder="±₹" aria-label={`Amount for ${c.name}`} required className="input-short" />
                     <input name="note" placeholder="Note (e.g. NEFT ref)" aria-label="Note" />
-                    <button className="app-linkbutton" type="submit">Apply</button>
+                    <SubmitButton className="app-linkbutton">Apply</SubmitButton>
                   </form>
                 </td>
                 <td>
@@ -573,7 +610,7 @@ async function CompaniesTab({ admin }) {
                     <input type="hidden" name="company_id" value={c.id} />
                     <input type="hidden" name="active" value={String(!c.active)} />
                     <input type="hidden" name="back" value="/admin?tab=companies" />
-                    <button className={c.active ? 'app-linkbutton app-danger' : 'app-linkbutton'} type="submit">{c.active ? 'Pause' : 'Reactivate'}</button>
+                    <SubmitButton className={c.active ? 'app-linkbutton app-danger' : 'app-linkbutton'}>{c.active ? 'Pause' : 'Reactivate'}</SubmitButton>
                   </form>
                 </td>
               </tr>
@@ -586,22 +623,22 @@ async function CompaniesTab({ admin }) {
   )
 }
 
-async function UsersTab({ admin, query, riders, myId }) {
-  const q = query.trim().replace(/[%,()]/g, '')
+const USERS_PER_PAGE = 25
+
+// `q` has already been through searchTerm(), so it's safe inside the or() filter.
+async function UsersTab({ admin, query: q, riders, myId, page: pageParam }) {
+  const { page, from, to } = pageRange(pageParam, USERS_PER_PAGE)
   const { data: found } = q
-    ? await admin.from('profiles').select('id, email, full_name, phone, role').or(`email.ilike.%${q}%,full_name.ilike.%${q}%,phone.ilike.%${q}%`).limit(25)
+    ? await admin.from('profiles').select('id, email, full_name, phone, role').or(`email.ilike.%${q}%,full_name.ilike.%${q}%,phone.ilike.%${q}%`).order('created_at', { ascending: false }).order('id').range(from, to)
     : { data: [] }
-  const rows = q ? found ?? [] : riders
+  const { rows: matches, hasMore } = pageRows(found, USERS_PER_PAGE)
+  const rows = q ? matches : riders
 
   return (
     <section className="app-card">
       <h2 className="app-subtitle">Users & riders</h2>
       <p className="app-muted">To add a rider: ask them to sign in once on this website, then search their email here and set the role to Rider. Admin emails in ADMIN_EMAILS become admins automatically when they sign in.</p>
-      <form method="get" className="app-inline-form">
-        <input type="hidden" name="tab" value="users" />
-        <input name="q" defaultValue={query} placeholder="Search email, name or phone" aria-label="Search users" />
-        <button className="button button-small button-cream" type="submit">Search</button>
-      </form>
+      <UserSearch initial={q} />
       <div className="table-wrap">
         <table className="app-table">
           <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th></tr></thead>
@@ -614,21 +651,22 @@ async function UsersTab({ admin, query, riders, myId }) {
                 <td>
                   <form action={setUserRole} className="app-row-form">
                     <input type="hidden" name="user_id" value={u.id} />
-                    <input type="hidden" name="back" value={`/admin?tab=users&q=${encodeURIComponent(query)}`} />
+                    <input type="hidden" name="back" value={`/admin?tab=users&q=${encodeURIComponent(q)}&page=${page}`} />
                     <select name="role" defaultValue={u.role} aria-label={`Role for ${u.email}`} disabled={u.id === myId}>
                       <option value="customer">Customer</option>
                       <option value="rider">Rider</option>
                       <option value="admin">Admin</option>
                     </select>
-                    {u.id !== myId && <button className="app-linkbutton" type="submit">Save</button>}
+                    {u.id !== myId && <SubmitButton className="app-linkbutton">Save</SubmitButton>}
                   </form>
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={4} className="app-muted">{q ? 'No users found.' : 'No riders or admins yet.'}</td></tr>}
+            {!rows.length && <tr><td colSpan={4} className="app-muted">{q ? `Nobody matches “${q}”. They need to sign in on the website once before they appear here.` : 'No riders or admins yet.'}</td></tr>}
           </tbody>
         </table>
       </div>
+      {q && <Pagination page={page} hasMore={hasMore} href={(n) => `/admin?tab=users&q=${encodeURIComponent(q)}&page=${n}`} label="User pages" />}
     </section>
   )
 }

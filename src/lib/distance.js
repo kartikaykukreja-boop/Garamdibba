@@ -4,19 +4,17 @@
 // 3. Straight-line distance × 1.3 if both are unreachable, so ordering never breaks.
 import { KITCHEN } from './config.js'
 import { distanceKm, isValidPoint } from './geo.js'
+import { cached } from './cache.js'
+import { callService } from './resilience.js'
 
 const round2 = (n) => Math.round(n * 100) / 100
 
-async function fetchJson(url, ms = 4000) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), ms)
+async function fetchJson(service, url) {
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { 'User-Agent': 'garamdibba.com ordering' } })
-    return res.ok ? await res.json() : null
+    const res = await callService(service, url, { headers: { 'User-Agent': 'garamdibba.com ordering' } }, { timeoutMs: 4000 })
+    return res.ok ? res.data : null
   } catch {
     return null
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -26,14 +24,14 @@ async function google(point) {
   const url =
     'https://maps.googleapis.com/maps/api/distancematrix/json' +
     `?origins=${KITCHEN.lat},${KITCHEN.lng}&destinations=${point.lat},${point.lng}&mode=driving&units=metric&key=${key}`
-  const data = await fetchJson(url)
+  const data = await fetchJson('google-maps', url)
   const meters = data?.rows?.[0]?.elements?.[0]?.distance?.value
   return Number.isFinite(meters) ? meters / 1000 : null
 }
 
 async function osrm(point) {
   const url = `https://router.project-osrm.org/route/v1/driving/${KITCHEN.lng},${KITCHEN.lat};${point.lng},${point.lat}?overview=false`
-  const data = await fetchJson(url)
+  const data = await fetchJson('osrm', url)
   const meters = data?.routes?.[0]?.distance
   return Number.isFinite(meters) ? meters / 1000 : null
 }
@@ -46,7 +44,10 @@ export async function roadDistance(point) {
   if (straight > 15) return { km: round2(straight * 1.3), method: 'straight' }
   const viaGoogle = await google(point)
   if (viaGoogle != null) return { km: round2(viaGoogle), method: 'google' }
-  const viaOsrm = await osrm(point)
+  // Roads rarely change, so the same spot (to about 10 m) is remembered for a week.
+  // Google's terms don't allow storing its distances, so those are always asked fresh.
+  const spot = `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`
+  const viaOsrm = await cached(`road:${KITCHEN.lat},${KITCHEN.lng}:${spot}`, 7 * 24 * 3600, () => osrm(point))
   if (viaOsrm != null) return { km: round2(viaOsrm), method: 'osrm' }
   return { km: round2(straight * 1.3), method: 'straight' }
 }

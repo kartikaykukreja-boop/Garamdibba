@@ -6,6 +6,7 @@ import { createAdminClient } from '../../lib/supabase/server.js'
 import { makeJoinCode } from '../../lib/codes.js'
 import { createRazorpayOrder, razorpayKeyId } from '../../lib/razorpay.js'
 import { rateLimit } from '../../lib/rateLimit.js'
+import { log } from '../../lib/log.js'
 
 const MIN_TOPUP = 500
 const MAX_TOPUP = 500000
@@ -115,7 +116,7 @@ export async function startTopup(amountInput) {
       },
     }
   } catch (error) {
-    console.error('startTopup failed', error)
+    log.error('topup_failed', { error })
     return { error: 'Online payment is unavailable right now. Please try again in a minute.' }
   }
 }

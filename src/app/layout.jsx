@@ -1,3 +1,4 @@
+import { Baloo_2, Kalam, Poppins } from 'next/font/google'
 import SiteHeader from '../SiteHeader.jsx'
 import MobileDock from '../MobileDock.jsx'
 import { SiteFooter, WhatsAppFloat } from '../site.jsx'
@@ -8,6 +9,13 @@ import '../App.css'
 import '../portal.css'
 import '../policy.css'
 import '../order-flow.css'
+
+// Served from our own domain, with fallback fonts sized to match, so text doesn't jump
+// when the real font arrives and Google isn't contacted on every visit. Body text is 'optional':
+// on a very slow first visit it keeps the fallback instead of re-wrapping what someone is reading.
+const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-body', display: 'optional' })
+const baloo = Baloo_2({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-heading', display: 'swap' })
+const kalam = Kalam({ subsets: ['latin'], weight: ['700'], variable: '--font-hand', display: 'swap', preload: false })
 
 const GTM_ID = 'GTM-TGC3CS7R'
 
@@ -22,7 +30,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" className={`${poppins.variable} ${baloo.variable} ${kalam.variable}`}>
       <head>
         {/* Google Tag Manager */}
         <script

@@ -1,17 +1,20 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Crosshair, MapPin, Search } from 'lucide-react'
 import MapView from './MapView.jsx'
 import { deliveryCheck } from '../lib/geo.js'
 
 // Free OpenStreetMap geocoding (Nominatim). Fine for a small shop's traffic.
+// Its usage policy forbids searching while someone types, so a search runs only when they ask
+// for one, and never twice at once.
 const NOMINATIM = 'https://nominatim.openstreetmap.org'
 
 async function reverseGeocode({ lat, lng }) {
   try {
     const res = await fetch(`${NOMINATIM}/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, {
       headers: { 'Accept-Language': 'en-IN' },
+      signal: AbortSignal.timeout(8000),
     })
     const data = await res.json()
     return data?.display_name?.split(', ').slice(0, 4).join(', ') ?? ''
@@ -26,6 +29,7 @@ export default function AddressPicker({ kitchen, radiusKm, point, onPointChange,
   const [results, setResults] = useState([])
   const [status, setStatus] = useState('')
   const [focusKey, setFocusKey] = useState(0)
+  const searching = useRef(false)
   const check = deliveryCheck(point)
 
   async function pick(next, { zoom = false, suggest = true } = {}) {
@@ -54,20 +58,24 @@ export default function AddressPicker({ kitchen, radiusKm, point, onPointChange,
   }
 
   async function search() {
-    if (query.trim().length < 3) return
+    if (searching.current) return
+    if (query.trim().length < 3) return setStatus('Type at least 3 letters to search.')
+    searching.current = true
     setStatus('Searching…')
     const d = 0.25 // ~25 km box around the kitchen
     const viewbox = [kitchen.lng - d, kitchen.lat + d, kitchen.lng + d, kitchen.lat - d].join(',')
     try {
       const res = await fetch(
         `${NOMINATIM}/search?format=jsonv2&limit=6&countrycodes=in&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(query)}`,
-        { headers: { 'Accept-Language': 'en-IN' } },
+        { headers: { 'Accept-Language': 'en-IN' }, signal: AbortSignal.timeout(8000) },
       )
       const data = await res.json()
       setResults(data)
       setStatus(data.length ? '' : 'No matches nearby. Try a landmark or area name, or tap the map.')
     } catch {
       setStatus('Search is unavailable right now. Tap the map to drop your pin.')
+    } finally {
+      searching.current = false
     }
   }
 

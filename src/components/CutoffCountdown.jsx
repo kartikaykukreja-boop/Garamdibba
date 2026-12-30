@@ -16,8 +16,16 @@ function left(ms) {
 
 export default function CutoffCountdown({ closed = [], className = '' }) {
   const next = useNextOrderable(closed)
-  // Rendered only in the browser, so the server HTML never shows a stale time.
-  if (!next) return <p className={`cutoff-countdown ${className}`} aria-hidden="true">&nbsp;</p>
+  // Rendered only in the browser, so the server HTML never shows a stale time. Until then an
+  // invisible line of the usual length holds the space, so the page doesn't jump.
+  if (!next) {
+    return (
+      <p className={`cutoff-countdown ${className}`} aria-hidden="true">
+        <Clock size={16} />
+        <span style={{ visibility: 'hidden' }}>Order in the next <strong>10 hr 20 min</strong> for tomorrow’s lunch</span>
+      </p>
+    )
+  }
   const phrase = mealPhrase(next)
   return (
     <p className={`cutoff-countdown ${className}`} role="status">

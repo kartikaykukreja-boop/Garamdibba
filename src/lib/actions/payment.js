@@ -5,6 +5,7 @@ import { verifyPaymentSignature } from '../razorpay.js'
 import { settleRazorpayPayment } from '../payments.js'
 import { rateLimit } from '../rateLimit.js'
 import { EVENTS, logEvent } from '../securityLog.js'
+import { log } from '../log.js'
 
 const str = (v, max = 64) => (typeof v === 'string' && v.length <= max ? v : '')
 
@@ -37,7 +38,7 @@ export async function confirmPayment(response) {
     }
     return { ok: true, kind: result.kind }
   } catch (error) {
-    console.error('confirmPayment failed', error)
+    log.error('confirm_payment_failed', { error, razorpay_order: orderId })
     return { error: 'Payment received, but we could not update your order yet. It will update automatically shortly.' }
   }
 }

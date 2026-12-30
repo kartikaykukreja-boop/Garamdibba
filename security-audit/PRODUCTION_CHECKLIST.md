@@ -3,7 +3,7 @@
 Do these in order. ☐ = not done yet.
 
 ## Supabase
-1. ☐ **Test project**: SQL Editor → run, in order, `supabase/migrations/002_ordering_spec.sql`, `003_security.sql`, `004_basket.sql`. Then run `node --test tests/rls.security.mjs`; all 9 should pass.
+1. ☐ **Test project**: SQL Editor → run, in order, `supabase/migrations/002_ordering_spec.sql`, `003_security.sql`, `004_basket.sql`, `005_performance.sql` (faster lists and search). Then run `node --test tests/rls.security.mjs`; all 9 should pass.
 2. ☐ **Production**: create a **separate** Supabase project (Mumbai). Run `supabase/schema.sql` (contains everything). Never reuse the test project's keys.
 3. ☐ **Rotate the test project's secret key** (it was pasted in chat): Project Settings → API Keys → create new secret key → update `.env.local` and Vercel Preview → delete the old key.
 4. ☐ Authentication → Sign In / Providers → Email: keep enabled; **Email OTP expiration: 600 seconds** (10 min); OTP length 8 is fine.
@@ -22,6 +22,9 @@ Do these in order. ☐ = not done yet.
 4. ☐ `GOOGLE_MAPS_API_KEY` (optional): in Google Cloud, restrict the key to **Distance Matrix API only** and set a daily quota/budget alert.
 5. ☐ Settings → Deployment Protection: keep preview links protected when not testing (use Share links), or accept that the test site is public.
 6. ☐ Team members: 2FA on, least privilege.
+7. ☐ Storage → Upstash Redis (region: Mumbai) → connect to Preview and Production with **separate** databases. Optional: the site works without it.
+8. ☐ Observability: choose where request traces go (Vercel → Integrations), and look at the p95 response time weekly.
+9. ☐ Point an uptime monitor at `https://garamdibba.com/api/health` (it answers 503 when the database can't be reached).
 
 ## Razorpay
 1. ☐ Complete KYC; generate **live** keys; put them only in Vercel Production.
@@ -40,11 +43,14 @@ Do these in order. ☐ = not done yet.
 1. ☐ 2FA on the GitHub account; protect `main` (require pull request, no force-push).
 2. ☐ Enable Dependabot alerts and security updates.
 3. ☐ Never commit `.env.local` (it is git-ignored; scans found no secrets in history).
+4. ☐ Nightly backup: add the secrets and the variable listed at the top of `.github/workflows/backup.yml`, run it once by hand from the Actions tab, then practise a restore (INCIDENT_RESPONSE section 6). It has never been run.
+5. ☐ Automatic rollback: add the secrets and the variable listed at the top of `.github/workflows/rollback.yml`. It has never been run, so watch the first few deployments. It works on the live site only once ordering (and `/api/health`) is deployed there.
 
 ## Before launch, run
 ```
 npm run lint && npm test
 BASE_URL=https://<preview-url> node --test tests/http.security.mjs
 node --test tests/rls.security.mjs        # test project only
+BASE_URL=https://<preview-url> node scripts/p95.mjs
 ```
 Then one real test-mode order on the preview: single meal, a basket (Dabba + Protein Bowl), a company order, and a rider delivery with photo.

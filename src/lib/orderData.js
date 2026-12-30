@@ -1,20 +1,38 @@
 // Database helpers shared by the order, account, rider and admin screens. Server-only.
 import { addDays, planDates, todayIST } from './dates.js'
 import { dishFor } from './catalog.js'
+import { cached } from './cache.js'
+import { log } from './log.js'
+
+// Cached copies for showing the order page. Placing an order always reads the database itself.
+// Admin edits clear them at once (lib/cache forget); the short lifetime covers stock sold meanwhile.
+export const CACHE_KEYS = { closedDates: 'closed-dates', extras: 'extras' }
+export const closedDatesForDisplay = (admin) => cached(CACHE_KEYS.closedDates, 300, () => loadClosedDates(admin, true))
+export const extrasForDisplay = (admin) => cached(CACHE_KEYS.extras, 60, () => loadExtras(admin, true))
+
+// A failed read is logged and treated as "none". With forCache it returns null, which is never stored.
+function rows({ data, error }, what) {
+  if (error) log.error('database_read_failed', { what, error })
+  return error ? null : data
+}
 
 // Kitchen closed dates (holidays) from today onwards, as 'YYYY-MM-DD' strings.
-export async function loadClosedDates(admin) {
-  const { data } = await admin.from('closed_dates').select('date').gte('date', todayIST()).lte('date', addDays(todayIST(), 120))
+export async function loadClosedDates(admin, forCache = false) {
+  const result = await admin.from('closed_dates').select('date').gte('date', todayIST()).lte('date', addDays(todayIST(), 120))
+  const data = rows(result, 'closed_dates')
+  if (!data && forCache) return null
   return (data ?? []).map((row) => row.date)
 }
 
 // Add-ons customers can buy right now (active and in stock).
-export async function loadExtras(admin) {
-  const { data } = await admin
+export async function loadExtras(admin, forCache = false) {
+  const result = await admin
     .from('extras')
     .select('id, name, kind, price, mrp, stock, active, menus, note, image_url, sort')
     .eq('active', true)
     .order('sort')
+  const data = rows(result, 'extras')
+  if (!data && forCache) return null
   return (data ?? [])
     .filter((x) => x.stock == null || x.stock > 0)
     .map((x) => ({ ...x, price: Number(x.price), mrp: x.mrp == null ? null : Number(x.mrp) }))
@@ -36,6 +54,20 @@ export async function slotLoad(admin, date, meal) {
     total += row.quantity
   }
   return { bySlot, total }
+}
+
+// The same count for one slot across many dates, in one query. Returns { date: load }.
+export async function slotLoadByDate(admin, dates, meal, slot) {
+  const { data } = await admin
+    .from('deliveries')
+    .select('delivery_date')
+    .in('delivery_date', dates)
+    .eq('meal', meal)
+    .eq('slot', slot)
+    .in('status', BOOKED)
+  const loads = Object.fromEntries(dates.map((date) => [date, { bySlot: { [slot]: 0 } }]))
+  for (const row of data ?? []) loads[row.delivery_date].bySlot[slot] += 1
+  return loads
 }
 
 // Same-day boxes ordered today for today's meal (counts toward SAME_DAY_CAP).
@@ -86,7 +118,7 @@ export async function uploadPhoto(admin, path, file) {
   if (!type) return null
   const { error } = await admin.storage.from('proofs').upload(path, bytes, { contentType: type, upsert: true })
   if (error) {
-    console.error('photo upload failed', error)
+    log.error('photo_upload_failed', { error })
     return null
   }
   return path

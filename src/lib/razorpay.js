@@ -1,5 +1,6 @@
 // Minimal Razorpay server helpers (no SDK needed). Server-only.
 import crypto from 'node:crypto'
+import { callService } from './resilience.js'
 
 const KEY_ID = process.env.RAZORPAY_KEY_ID
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET
@@ -12,45 +13,41 @@ function safeEqual(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right)
 }
 
+const authHeader = () => `Basic ${Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString('base64')}`
+
+const razorpay = (path, init = {}) =>
+  callService('razorpay', `https://api.razorpay.com/v1/${path}`, {
+    ...init,
+    headers: { Authorization: authHeader(), 'Content-Type': 'application/json' },
+  }, { timeoutMs: 10000 })
+
+// A Razorpay outage must not look like "payment not found": throwing makes the webhook answer
+// 500, so Razorpay sends the event again later.
+function answered(res) {
+  if (res.status >= 500 || res.status === 429) throw new Error(`Razorpay is unavailable (${res.status})`)
+  return res.ok ? res.data : null
+}
+
 // amount is in rupees; Razorpay wants paise.
 export async function createRazorpayOrder({ amount, receipt, notes }) {
   if (!KEY_ID || !KEY_SECRET) throw new Error('Razorpay keys are not configured.')
-  const res = await fetch('https://api.razorpay.com/v1/orders', {
+  const { ok, data } = await razorpay('orders', {
     method: 'POST',
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString('base64')}`,
-      'Content-Type': 'application/json',
-    },
     body: JSON.stringify({ amount: Math.round(amount * 100), currency: 'INR', receipt, notes }),
-    cache: 'no-store',
   })
-  const data = await res.json()
-  if (!res.ok) throw new Error(data?.error?.description || 'Could not start the payment.')
+  if (!ok || !data?.id) throw new Error(data?.error?.description || 'Could not start the payment.')
   return data
 }
-
-const authHeader = () => `Basic ${Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString('base64')}`
 
 // The payment as Razorpay itself records it (the source of truth, never the browser).
 export async function fetchPayment(paymentId) {
   if (!/^pay_[A-Za-z0-9]{6,40}$/.test(String(paymentId ?? ''))) return null
-  const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
-    headers: { Authorization: authHeader() },
-    cache: 'no-store',
-  })
-  if (!res.ok) return null
-  return res.json()
+  return answered(await razorpay(`payments/${paymentId}`))
 }
 
 // Captures an authorized payment for exactly the expected amount (paise).
 export async function capturePayment(paymentId, amountPaise) {
-  const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}/capture`, {
-    method: 'POST',
-    headers: { Authorization: authHeader(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ amount: amountPaise, currency: 'INR' }),
-    cache: 'no-store',
-  })
-  return res.ok ? res.json() : null
+  return answered(await razorpay(`payments/${paymentId}/capture`, { method: 'POST', body: JSON.stringify({ amount: amountPaise, currency: 'INR' }) }))
 }
 
 export const toPaise = (rupees) => Math.round(Number(rupees) * 100)

@@ -5,10 +5,12 @@ import { actionSession } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
 import { completeOrderIfDone, forgetRiderLocationIfIdle, statusPatch } from '../../lib/orders.js'
 import { isValidYmd, todayIST } from '../../lib/dates.js'
-import { loadClosedDates, nextCreditSlot } from '../../lib/orderData.js'
+import { CACHE_KEYS, loadClosedDates, nextCreditSlot } from '../../lib/orderData.js'
+import { forget } from '../../lib/cache.js'
 import { clean } from '../../lib/validate.js'
 import { EVENTS, logEvent } from '../../lib/securityLog.js'
 import { rateLimit } from '../../lib/rateLimit.js'
+import { log } from '../../lib/log.js'
 import { safeNextPath } from '../../lib/safeRedirect.js'
 
 const STATUSES = ['scheduled', 'preparing', 'out_for_delivery', 'delivered', 'cancelled', 'paused']
@@ -93,7 +95,7 @@ export async function cancelOrder(formData) {
   const orderId = String(formData.get('order_id'))
   const { data: refund, error } = await createAdminClient().rpc('cancel_order', { p_order_id: orderId })
   if (error) {
-    console.error('cancel_order failed', error)
+    log.error('cancel_order_failed', { error, order: orderId })
     redirect(back(formData, 'err=generic'))
   }
   await logEvent(EVENTS.ORDER_CANCELLED, { userId: user.id, detail: { order: orderId, refund: Number(refund ?? 0) } })
@@ -153,7 +155,7 @@ async function bookMakeUp(admin, deliveryId) {
   const closed = await loadClosedDates(admin)
   const next = await nextCreditSlot(admin, d.order, d.delivery_date > todayIST() ? d.delivery_date : todayIST(), closed)
   const { data, error } = await admin.rpc('make_up_delivery', { p_delivery_id: d.id, p_new_date: next.date, p_item: next.item })
-  if (error) console.error('make_up_delivery failed', error)
+  if (error) log.error('make_up_failed', { error, delivery: d.id })
   return Boolean(data)
 }
 
@@ -226,6 +228,7 @@ export async function saveExtra(formData) {
     .from('extras')
     .update({ price, mrp, stock: stock == null ? null : Math.trunc(stock), active: formData.get('active') === 'on', updated_at: new Date().toISOString() })
     .eq('id', id)
+  await forget(CACHE_KEYS.extras)
   if (Number(before.price) !== price) await logEvent(EVENTS.PRICE_CHANGED, { userId: user.id, detail: { extra: id, from: Number(before.price), to: price } })
   redirect(back(formData, 'msg=saved'))
 }
@@ -235,11 +238,13 @@ export async function addClosedDate(formData) {
   const date = String(formData.get('date'))
   if (!isValidYmd(date)) redirect(back(formData, 'err=generic'))
   await createAdminClient().from('closed_dates').upsert({ date, reason: clean(formData.get('reason'), 120) || null })
+  await forget(CACHE_KEYS.closedDates)
   redirect(back(formData, 'msg=closed'))
 }
 
 export async function removeClosedDate(formData) {
   await adminSession()
   await createAdminClient().from('closed_dates').delete().eq('date', String(formData.get('date')))
+  await forget(CACHE_KEYS.closedDates)
   redirect(back(formData, 'msg=saved'))
 }

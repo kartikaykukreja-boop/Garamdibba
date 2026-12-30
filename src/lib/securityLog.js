@@ -3,6 +3,8 @@
 // payment signatures, full addresses or GPS coordinates.
 import { createAdminClient } from './supabase/server.js'
 import { clientIp } from './requestInfo.js'
+import { inBackground } from './background.js'
+import { log } from './log.js'
 
 export const EVENTS = {
   ADMIN_DENIED: 'admin_denied',
@@ -20,11 +22,10 @@ export const EVENTS = {
 }
 
 export async function logEvent(type, { userId = null, detail = {} } = {}) {
-  try {
-    const ip = await clientIp()
+  const ip = await clientIp() // read now: request headers aren't available after a page has replied
+  await inBackground(`security_event:${type}`, async () => {
     const { error } = await createAdminClient().from('security_events').insert({ type, user_id: userId, ip, detail })
-    if (error) console.warn('[security]', type, userId ?? '', JSON.stringify(detail), error.message)
-  } catch (error) {
-    console.warn('[security] log failed', type, error?.message)
-  }
+    // Table missing or database down: keep the event in the logs instead.
+    if (error) log.warn('security_event', { type, user_id: userId, detail, error })
+  })
 }

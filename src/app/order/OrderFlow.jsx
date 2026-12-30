@@ -96,6 +96,9 @@ function clearDraft() {
   }
 }
 
+// crypto.randomUUID only exists on https pages; getRandomValues works everywhere.
+const newCheckoutKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
 const emptyDetails = (saved) => ({
   name: saved?.name ?? '',
   phone: saved?.phone ?? '',
@@ -155,6 +158,8 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   const [load, setLoad] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const checkoutKey = useRef(null) // same key for every retry of this checkout, so it's charged once
+  const paying = useRef(false)
   const restored = useRef(false)
   const topRef = useRef(null)
 
@@ -268,7 +273,10 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
     setPoint(nextPoint)
     setLoc({ status: 'checking' })
     const seq = ++checkSeq.current
-    const result = await checkLocation(nextPoint)
+    // Wait until the pin settles: nudging it five times asks for one distance, not five.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    if (seq !== checkSeq.current) return
+    const result = await checkLocation(nextPoint).catch(() => ({ error: 'We couldn’t check that spot. Move the pin slightly to try again.' }))
     if (seq !== checkSeq.current) return
     if (result.error) setLoc({ status: 'error', message: result.error })
     else setLoc({ status: result.ok ? 'ok' : 'out', km: result.km, fee: result.fee, far: result.far, method: result.method })
@@ -405,6 +413,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
   // ── Pay ────────────────────────────────────────────────────
   async function pay() {
+    if (paying.current) return // second tap before the button has re-rendered as busy
     for (const id of ['location', 'details']) {
       const problem = problemFor(id)
       if (problem) {
@@ -419,14 +428,17 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
     if (basket.problem) return setError(basket.problem)
     setBusy(true)
     setError('')
-    const result = await createOrder({
-      lines: basketLines,
-      extras: extrasList,
-      lat: point.lat,
-      lng: point.lng,
-      ...details,
-      payWith,
-    })
+    paying.current = true
+    checkoutKey.current ??= newCheckoutKey()
+    let result
+    try {
+      result = await createOrder({ lines: basketLines, extras: extrasList, lat: point.lat, lng: point.lng, ...details, payWith }, checkoutKey.current)
+    } catch {
+      result = { error: 'The connection dropped before we got a reply. Tap Pay again: you won’t be charged twice.' }
+    } finally {
+      paying.current = false
+    }
+    if (result.newCheckout) checkoutKey.current = null
     if (result.error) {
       setBusy(false)
       setError(result.error)
@@ -1067,7 +1079,7 @@ function ExtraCard({ item, qty, setQty }) {
   return (
     <div className={`of-extra ${qty ? 'is-active' : ''}`}>
       <span className={`of-extra-icon kind-${item.kind}`}>
-        {item.image_url ? <img src={item.image_url} alt="" /> : <Icon size={26} aria-hidden="true" />}
+        {item.image_url ? <img src={item.image_url} alt="" width={120} height={74} loading="lazy" decoding="async" /> : <Icon size={26} aria-hidden="true" />}
         {item.price < 50 && <em>Under ₹50</em>}
       </span>
       <strong>{item.name}</strong>

@@ -66,7 +66,7 @@ export async function settleRazorpayPayment({ razorpayOrderId, paymentId, paymen
     }
     // Paid too late (abandoned checkout paid later, or past the meal's cutoff): don't cook it,
     // mark the money for refund instead. Prevents bypassing cutoffs and slot capacity.
-    const stale = pending.filter(isStale)
+    const stale = pending.filter((o) => isStale(o))
     if (stale.length) {
       for (const o of pending) {
         await admin

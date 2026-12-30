@@ -1,0 +1,41 @@
+# A nightly encrypted copy of the database, kept for 30 days, in addition to Supabase's own backups.
+# Setup (once), in GitHub → Settings → Secrets and variables → Actions:
+#   secret SUPABASE_DB_URL     Supabase → Connect → Session pooler (production project, with password)
+#   secret BACKUP_PASSPHRASE   a long random password. Keep a copy outside GitHub: without it the
+#                              backups can't be opened.
+#   variable BACKUPS = true
+# Restoring is described in security-audit/INCIDENT_RESPONSE.md. Delivery photos are not included.
+name: Database backup
+on:
+  schedule:
+    - cron: '30 20 * * *' # 2:00 am in India
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    if: vars.BACKUPS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Copy, check and encrypt
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_DB_URL:?Add the SUPABASE_DB_URL secret}" "${BACKUP_PASSPHRASE:?Add the BACKUP_PASSPHRASE secret}"
+          docker run --rm -e SUPABASE_DB_URL -v "$PWD:/out" postgres:17 \
+            sh -c 'pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --schema=public --schema=auth --file=/out/db.dump'
+          # A backup that can't be read, or has no orders table, is a failure.
+          docker run --rm -v "$PWD:/out" postgres:17 pg_restore --list /out/db.dump > contents.txt
+          grep -q 'TABLE DATA public orders' contents.txt
+          name="garamdibba-$(date -u +%F).dump.gpg"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$name" db.dump 3<<<"$BACKUP_PASSPHRASE"
+          sudo rm -f db.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-backup
+          path: '*.dump.gpg'
+          retention-days: 30
+          if-no-files-found: error

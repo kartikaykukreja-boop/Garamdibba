@@ -1,5 +1,5 @@
 // Security headers. The Content Security Policy only allows what the site really uses:
-// Razorpay Checkout, this project's Supabase, OpenStreetMap tiles and search, Google Fonts
+// Razorpay Checkout, this project's Supabase, OpenStreetMap tiles and search
 // and Google Tag Manager. Set CSP_REPORT_ONLY=true in an environment to switch it to
 // report-only while debugging a blocked resource (never leave that on in production).
 const dev = process.env.NODE_ENV !== 'production'
@@ -15,10 +15,10 @@ const csp = [
   "default-src 'self'",
   // Next.js injects small inline scripts, so 'unsafe-inline' is needed without nonces.
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://checkout.razorpay.com https://*.razorpay.com https://www.googletagmanager.com`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   `img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://${supabaseHost} https://*.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com`,
-  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://nominatim.openstreetmap.org https://*.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com`,
+  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://nominatim.openstreetmap.org https://*.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.google.com`,
   'frame-src https://*.razorpay.com https://www.googletagmanager.com',
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -65,6 +65,14 @@ const nextConfig = {
     formats: ['image/avif', 'image/webp'],
     qualities: [75, 85],
     minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
+  // The big photos became .webp files; keep old links (image search, shared links) working.
+  async redirects() {
+    return [
+      { source: '/gallery/:name(dibba-(?!branded).*).jpg', destination: '/gallery/:name.webp', permanent: true },
+      { source: '/:name(founder|founder-wide).jpg', destination: '/:name.webp', permanent: true },
+      { source: '/:name(hero-bowl|garam-dabba-art).png', destination: '/:name.webp', permanent: true },
+    ]
   },
   async headers() {
     return [

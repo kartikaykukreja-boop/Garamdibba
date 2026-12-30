@@ -72,6 +72,22 @@ npm run build
 npm run start
 ```
 
+## Checks and running it in production
+
+```bash
+npm run lint && npm test                                              # no accounts or keys needed
+BASE_URL=http://localhost:3000 node --test tests/http.security.mjs    # against a running site
+BASE_URL=http://localhost:3000 node scripts/p95.mjs                   # response times
+node tests/support/serve.mjs                                          # sample backend, to try pages without Supabase
+node scripts/optimize-images.mjs public/gallery/new-dish.jpg          # makes a small WebP of a new photo
+```
+
+- `/api/health` says whether the site and database are working.
+- Redis cache and tracing are optional; see `.env.example`. Prices, slots and payments are always checked against the database.
+- `.github/workflows`: checks on every push, a nightly encrypted backup and automatic rollback. The last two stay off until
+  their secrets are added; each file explains how.
+- Going live: `security-audit/PRODUCTION_CHECKLIST.md`. When something breaks: `security-audit/INCIDENT_RESPONSE.md`.
+
 ## Content
 
 Contact details, bowls, plans, FAQs, delivery areas and per-page titles and

@@ -5,6 +5,7 @@ import { createAdminClient } from '../../lib/supabase/server.js'
 import { rupees } from '../../lib/status.js'
 import AccountNav from '../../components/AccountNav.jsx'
 import Flash from '../../components/Flash.jsx'
+import SubmitButton from '../../components/SubmitButton.jsx'
 import BoxTracker from '../../components/BoxTracker.jsx'
 import { KITCHEN } from '../../lib/config.js'
 import { ALLERGENS, HANDOFFS, MAX_DELIVERY_KM, PREFERENCES } from '../../lib/rules.js'
@@ -80,7 +81,7 @@ export default async function AccountPage({ searchParams }) {
                 <span>Mobile number</span>
                 <input name="phone" type="tel" defaultValue={profile.phone ?? ''} autoComplete="tel-national" />
               </label>
-              <button className="button button-small" type="submit">Save</button>
+              <SubmitButton className="button button-small">Save</SubmitButton>
             </form>
           </section>
 
@@ -98,7 +99,7 @@ export default async function AccountPage({ searchParams }) {
                 <div className="app-actions">
                   {profile.company_role === 'hr' && <Link className="button button-small" href="/company">Open company dashboard</Link>}
                   <form action={leaveCompany}>
-                    <button className="button button-small button-outline" type="submit">Leave company</button>
+                    <SubmitButton className="button button-small button-outline">Leave company</SubmitButton>
                   </form>
                 </div>
               </>
@@ -107,7 +108,7 @@ export default async function AccountPage({ searchParams }) {
                 <p className="app-muted">If your employer pays for your meals, enter the company code from your HR.</p>
                 <form action={joinCompany} className="app-inline-form">
                   <input name="code" required placeholder="Company code, e.g. K7MPQ2" aria-label="Company code" autoCapitalize="characters" />
-                  <button className="button button-small" type="submit">Join</button>
+                  <SubmitButton className="button button-small">Join</SubmitButton>
                 </form>
 
                 <details className="app-details">
@@ -117,12 +118,13 @@ export default async function AccountPage({ searchParams }) {
                   </p>
                   <form action={createCompany} className="app-inline-form">
                     <input name="company_name" required placeholder="Company name" aria-label="Company name" />
-                    <button className="button button-small" type="submit">Create company</button>
+                    <SubmitButton className="button button-small">Create company</SubmitButton>
                   </form>
                 </details>
               </>
             )}
           </section>
+        </div>
 
         <div className="detail-grid">
           <section className="app-card">
@@ -160,7 +162,7 @@ export default async function AccountPage({ searchParams }) {
                   <label key={p.id} className="pref-check"><input type="checkbox" name="preferences" value={p.id} defaultChecked={profile.preferences?.includes(p.id)} /> {p.label}</label>
                 ))}
               </fieldset>
-              <button className="button button-small" type="submit">Save delivery details</button>
+              <SubmitButton className="button button-small">Save delivery details</SubmitButton>
             </form>
           </section>
 
@@ -174,7 +176,6 @@ export default async function AccountPage({ searchParams }) {
               roadKm={profile.road_km != null ? Number(profile.road_km) : null}
             />
           </section>
-        </div>
         </div>
       </div>
     </main>
