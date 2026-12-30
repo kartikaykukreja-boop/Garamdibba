@@ -42,7 +42,7 @@
 .main-nav {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 14px;
 }
 
 .nav-link {
