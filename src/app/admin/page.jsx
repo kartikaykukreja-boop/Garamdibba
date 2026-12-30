@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { requireRole } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
-import { formatDate, formatDateTime, formatTime, isValidYmd, todayIST } from '../../lib/dates.js'
-import { DELIVERY_STATUS, ORDER_STATUS, rupees } from '../../lib/status.js'
+import { formatDate, formatDateTime, formatTime, isValidYmd, timeAgo, todayIST } from '../../lib/dates.js'
+import { DELIVERY_STATUS, ORDER_STATUS, paymentStatus, rupees } from '../../lib/status.js'
 import { signedPhotoUrls } from '../../lib/orderData.js'
 import { ALLERGENS_VERIFIED } from '../../lib/catalog.js'
 import { HANDOFFS, MEALS, MEAL_ORDER, PREFERENCES, REPORT_REASONS, SLOT_CAPACITY, allergenTicket, slotLabel } from '../../lib/rules.js'
@@ -57,7 +57,14 @@ const MESSAGES = {
   generic: 'Something went wrong. Please try again.',
 }
 
-const HANDOFF_SHORT = Object.fromEntries(HANDOFFS.map((h) => [h.id, h.short]))
+// One-tap next step for a delivery. The customer's order page follows along live:
+// Order received → Being prepared → On the way.
+const NEXT_STEP = {
+  scheduled: { status: 'preparing', label: 'Mark being prepared' },
+  preparing: { status: 'out_for_delivery', label: 'Mark out for delivery' },
+}
+
+const HANDOFF_SHORT =Object.fromEntries(HANDOFFS.map((h) => [h.id, h.short]))
 const PREF_LABEL = Object.fromEntries(PREFERENCES.map((p) => [p.id, p.label]))
 
 export default async function AdminPage({ searchParams }) {
@@ -98,7 +105,7 @@ export default async function AdminPage({ searchParams }) {
 
         <div className="admin-body">
           {tab === 'deliveries' && <DeliveriesTab admin={admin} date={date} meal={meal} riders={riders ?? []} />}
-          {tab === 'orders' && <OrdersTab admin={admin} />}
+          {tab === 'orders' && <OrdersTab admin={admin} showUnpaid={params.unpaid === '1'} />}
           {tab === 'reports' && <ReportsTab admin={admin} />}
           {tab === 'catalog' && <CatalogTab admin={admin} />}
           {tab === 'waitlist' && <WaitlistTab admin={admin} />}
@@ -266,6 +273,14 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
                       {d.extras?.length > 0 && <div><small className="app-muted">+ {d.extras.map((x) => `${x.name}${x.qty > 1 ? ` × ${x.qty}` : ''}`).join(', ')}</small></div>}
                     </td>
                     <td>
+                      {NEXT_STEP[d.status] && (
+                        <form action={setDeliveryStatus} className="app-row-form">
+                          <input type="hidden" name="delivery_id" value={d.id} />
+                          <input type="hidden" name="back" value={backTo} />
+                          <input type="hidden" name="status" value={NEXT_STEP[d.status].status} />
+                          <button className="button button-small" type="submit">{NEXT_STEP[d.status].label}</button>
+                        </form>
+                      )}
                       <form action={setDeliveryStatus} className="app-row-form">
                         <input type="hidden" name="delivery_id" value={d.id} />
                         <input type="hidden" name="back" value={backTo} />
@@ -308,31 +323,38 @@ async function DeliveriesTab({ admin, date, meal, riders }) {
   )
 }
 
-async function OrdersTab({ admin }) {
-  const { data: orders } = await admin
+async function OrdersTab({ admin, showUnpaid }) {
+  let query = admin
     .from('orders')
-    .select('id, order_number, customer_name, customer_phone, plan_name, quantity, total, delivery_fee, extras_total, meal, slot, payment_method, status, created_at, refund_due, razorpay_payment_id, company:companies(name)')
-    .neq('status', 'pending_payment')
-    .order('created_at', { ascending: false })
-    .limit(100)
+    .select('id, order_number, customer_name, customer_phone, plan_name, quantity, total, delivery_fee, extras_total, meal, slot, payment_method, status, created_at, paid_at, refund_due, razorpay_payment_id, company:companies(name)')
+  if (!showUnpaid) query = query.neq('status', 'pending_payment')
+  const { data: orders } = await query.order('created_at', { ascending: false }).limit(100)
 
   return (
     <section className="app-card">
       <h2 className="app-subtitle">Latest orders</h2>
+      <nav className="app-segment" aria-label="Which orders to show">
+        <Link href="/admin?tab=orders" className={!showUnpaid ? 'is-active' : undefined} aria-current={!showUnpaid ? 'page' : undefined}>Paid only</Link>
+        <Link href="/admin?tab=orders&unpaid=1" className={showUnpaid ? 'is-active' : undefined} aria-current={showUnpaid ? 'page' : undefined}>Include unpaid</Link>
+      </nav>
       <div className="table-wrap">
         <table className="app-table">
           <thead>
-            <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Plan</th><th className="num">Total</th><th>Paid via</th><th>Status</th><th /></tr>
+            <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Plan</th><th className="num">Total</th><th>Payment</th><th>Paid via</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {orders?.map((o) => (
-              <tr key={o.id}>
+              <tr key={o.id} className={o.status === 'pending_payment' ? 'is-muted' : undefined}>
                 <td><Link href={`/orders/${o.id}`}>#{o.order_number}</Link></td>
-                <td>{formatDateTime(o.created_at)}</td>
+                <td><strong>{timeAgo(o.created_at)}</strong><br /><small className="app-muted">{formatDateTime(o.created_at)}</small></td>
                 <td>{o.customer_name}<br /><small className="app-muted">{o.customer_phone}</small></td>
                 <td>{o.plan_name}{o.quantity > 1 && ` × ${o.quantity}`}<br /><small className="app-muted">{MEALS[o.meal]?.label}, {slotLabel(o.meal, o.slot)}</small></td>
                 <td className="num">{rupees(o.total)}{(o.delivery_fee > 0 || o.extras_total > 0) && <><br /><small className="app-muted">{o.delivery_fee > 0 && `fee ${rupees(o.delivery_fee)}`}{o.delivery_fee > 0 && o.extras_total > 0 && ' · '}{o.extras_total > 0 && `add-ons ${rupees(o.extras_total)}`}</small></>}</td>
-                <td>{o.payment_method === 'company' ? o.company?.name ?? 'Company' : <>Online<br /><small className="app-muted">{o.razorpay_payment_id}</small></>}</td>
+                <td>
+                  <StatusPill status="payment" map={{ payment: paymentStatus(o) }} />
+                  {o.paid_at && <><br /><small className="app-muted">paid {formatDateTime(o.paid_at)}</small></>}
+                </td>
+                <td>{o.payment_method === 'company' ? o.company?.name ?? 'Company' : <>Online<br /><small className="app-muted">{o.razorpay_payment_id ?? '—'}</small></>}</td>
                 <td>
                   <StatusPill status={o.status} map={ORDER_STATUS} />
                   {o.refund_due && <><br /><small className="app-danger">Refund {rupees(o.refund_due)} on Razorpay</small></>}
@@ -348,9 +370,11 @@ async function OrdersTab({ admin }) {
                 </td>
               </tr>
             ))}
+            {!orders?.length && <tr><td colSpan={9} className="app-muted">No orders yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      {showUnpaid && <p className="app-hint">Unpaid orders are checkouts where the customer opened Razorpay but didn’t finish paying. Nothing is cooked for them.</p>}
       <p className="app-hint">Cancelling refunds unused credits minus the plan discount (used meals are re-priced at the single-meal price), plus unused delivery fees and add-ons.</p>
     </section>
   )

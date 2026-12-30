@@ -17,3 +17,15 @@ export const ORDER_STATUS = {
 }
 
 export const rupees = (n) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+// What happened to the money for an order, for the admin Orders list.
+export function paymentStatus(order) {
+  if (order.status === 'pending_payment') return { label: 'Not paid', tone: 'warm' }
+  if (order.payment_method === 'company') {
+    return order.status === 'cancelled'
+      ? { label: 'Refunded to budget', tone: 'muted' }
+      : { label: 'Paid · company', tone: 'ok' }
+  }
+  if (Number(order.refund_due) > 0) return { label: 'Refund due', tone: 'live' }
+  return { label: 'Paid', tone: 'ok' }
+}

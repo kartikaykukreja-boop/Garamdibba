@@ -148,3 +148,17 @@ export function friendlyDate(ymd, now = new Date()) {
 export function isValidYmd(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
 }
+
+// "just now", "12 min ago", "3 h ago", "2 days ago", "5 wk ago"
+export function timeAgo(iso, now = Date.now()) {
+  const mins = Math.floor((now - new Date(iso).getTime()) / 60000)
+  if (!Number.isFinite(mins)) return ''
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} h ago`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  return `${Math.floor(days / 7)} wk ago`
+}
