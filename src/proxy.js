@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
-import { cookieOptions } from './lib/supabase/cookies.js'
+import { cookieOptions } from './lib/supabase/cookieOptions.js'
 
 // Signed-out visitors are sent to sign in from here, before the page starts streaming its
 // skeleton. The pages and server actions still check the session and role themselves.

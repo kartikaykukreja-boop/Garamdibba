@@ -1,12 +1,50 @@
 // A basket: several meals (e.g. an Everyday Dabba plan AND a Protein Bowl) paid together.
 // Shared by the browser and the server; the server always recalculates it.
-import { MENUS, priceExtras, quoteOrder } from './catalog.js'
+import { MENUS, MENU_ORDER, TEST_ITEM, findPlan, isTestItem, plansForMeal, priceExtras, quoteOrder } from './catalog.js'
 import { FREE_DELIVERY_MIN_MEALS, FREE_DELIVERY_ORDER_VALUE, deliveryFeeFor } from './rules.js'
 
-export const MAX_LINES = 4
+// Every dish on the menu can be in one basket: the Everyday Dabba, the 7 bowls and the bowl of the day.
+export const MAX_LINES = 9
+export const MAX_PER_ITEM = 20
+export const MAX_MEALS_PER_DROP = 80
+
+export const SINGLE = '1-day'
+export const planForTerm = (menu, term, meal) => plansForMeal(menu, meal).find((p) => p.term === term) ?? null
+
+// Price of one of an item, bought once.
+export const singlePrice = (item, meal) => (isTestItem(item) ? TEST_ITEM.price : planForTerm(item.menu, SINGLE, meal).price)
+
+// The order screen keeps a simple basket: items [{ menu, bowlSlug, quantity, once }] that all travel
+// together, plus one optional plan length (`term`) for the whole basket. An item marked `once`
+// stays a single meal even when the rest becomes a plan. This turns it into order lines.
+export function linesForItems({ items, term = SINGLE, meal, startDate, weekdays, slot }) {
+  return items.map((item) => {
+    const plan = isTestItem(item) ? findPlan('protein_bowl', TEST_ITEM.slug) : (!item.once && planForTerm(item.menu, term, meal)) || planForTerm(item.menu, SINGLE, meal)
+    return { menu: item.menu, planId: plan.id, bowlSlug: item.bowlSlug ?? '', quantity: item.quantity, meal, startDate, weekdays, slot }
+  })
+}
+
+// The plan lengths every repeating item offers (bowls stop at 2 weeks), priced for those items.
+export function planChoices(items) {
+  const repeating = items.filter((item) => !item.once && !isTestItem(item))
+  if (!repeating.length) return []
+  const terms = MENU_ORDER.flatMap((id) => MENUS[id].plans.map((p) => p.term))
+  return [...new Set(terms)]
+    .filter((term) => repeating.every((item) => planForTerm(item.menu, term)))
+    .map((term) => {
+      const plans = repeating.map((item) => ({ plan: planForTerm(item.menu, term), qty: item.quantity }))
+      return {
+        term,
+        boxes: plans[0].plan.boxes,
+        total: plans.reduce((sum, { plan, qty }) => sum + plan.total * qty, 0),
+        perDay: plans.reduce((sum, { plan, qty }) => sum + plan.price * qty, 0),
+        savings: plans.reduce((sum, { plan, qty }) => sum + plan.savings * qty, 0),
+      }
+    })
+}
 
 export const lineLabel = (line) => {
-  const plan = MENUS[line.menu]?.plans.find((p) => p.id === line.planId)
+  const plan = findPlan(line.menu, line.planId, line.meal)
   return `${MENUS[line.menu]?.name ?? 'Meal'}${plan ? ` · ${plan.boxes === 1 ? 'single meal' : plan.name}` : ''}`
 }
 
@@ -25,7 +63,10 @@ export function quoteBasket({ lines, allergies = [], closed = [], roadKm = null,
     quotes.push(q)
   }
   const problemIndex = quotes.findIndex((q) => q.problem)
-  const problem = problemIndex >= 0 ? `${lineLabel(lines[problemIndex])}: ${quotes[problemIndex].problem}` : null
+  let problem = problemIndex >= 0 ? `${lineLabel(lines[problemIndex])}: ${quotes[problemIndex].problem}` : null
+  if (quotes.reduce((sum, q) => sum + q.quantity, 0) > MAX_MEALS_PER_DROP) {
+    problem = `For more than ${MAX_MEALS_PER_DROP} meals in one order, please WhatsApp us so the kitchen can plan for it.`
+  }
 
   const menus = [...new Set(lines.map((l) => l.menu))]
   const extrasPriced = priceExtras(extras, extrasCatalog.filter((x) => x.menus.some((m) => menus.includes(m))))
@@ -38,7 +79,8 @@ export function quoteBasket({ lines, allergies = [], closed = [], roadKm = null,
     const waived = FREE_DELIVERY_MIN_MEALS != null && q.plan.boxes >= FREE_DELIVERY_MIN_MEALS
     for (const s of q.schedule) {
       const key = `${s.date}|${lines[i].meal}|${lines[i].slot}`
-      const drop = drops.get(key) ?? { firstLine: i, waived: false }
+      const drop = drops.get(key) ?? { firstLine: i, waived: false, food: false }
+      drop.food ||= !isTestItem(lines[i])
       drop.waived ||= waived
       drops.set(key, drop)
     }
@@ -46,7 +88,7 @@ export function quoteBasket({ lines, allergies = [], closed = [], roadKm = null,
   const lineFees = quotes.map(() => 0)
   let charged = 0
   for (const drop of drops.values()) {
-    if (perDelivery > 0 && !drop.waived && !valueWaiver) {
+    if (perDelivery > 0 && drop.food && !drop.waived && !valueWaiver) {
       lineFees[drop.firstLine] += perDelivery
       charged += 1
     }

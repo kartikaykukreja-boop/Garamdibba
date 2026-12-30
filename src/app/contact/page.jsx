@@ -1,17 +1,14 @@
 import Image from 'next/image'
-import { Mail, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react'
-import { CallToAction, Eyebrow, OrderButton, PageHero } from '../../site.jsx'
+import { Clock3, Mail, MapPin, MessageCircle, Phone } from 'lucide-react'
+import { CallToAction, DeliveryFacts, Eyebrow, KitchenAddress, OrderButton, PageHero } from '../../site.jsx'
 import {
-  CHECK_DELIVERY_MESSAGE,
   CONTACT_EMAIL,
   CONTACT_PHONE_DISPLAY,
+  KITCHEN_HOURS,
   PHONE_HREF,
 } from '../../siteData.js'
 import { bowlImages, photos } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
-import { BUSINESS } from '../../lib/rules.js'
-
-const KITCHEN_DIRECTIONS = 'https://www.google.com/maps/dir/?api=1&destination=30.365015,78.088288'
 
 export const metadata = buildMetadata('/contact')
 
@@ -20,9 +17,9 @@ export default function ContactPage() {
     <main>
       <PageHero
         eyebrow="Get in touch"
-        title="Let’s sort your lunch."
+        title="Let’s sort your lunch and dinner."
         image={bowlImages['pindi-chole']}
-        alt="Garam Dibba Pindi Chole bowl with rice and pickled onion"
+        alt="Pindi Chole bowl with spiced chickpeas, rice, pickled onion and ginger, a vegetarian protein meal."
       >
         <p>
           Message us on WhatsApp, give us a call or drop an email—whatever’s easiest. We deliver
@@ -33,12 +30,11 @@ export default function ContactPage() {
       <section className="section shell promise-grid">
         <div className="promise-art qr-art">
           <Image
-            src={photos.whatsappQr}
-            alt="QR code to start a WhatsApp chat with Garam Dibba"
-            placeholder="blur"
+            src={photos.whatsappQr.src}
+            alt={photos.whatsappQr.alt}
             sizes="(max-width: 760px) 90vw, 440px"
           />
-          <div className="promise-note">Scan to WhatsApp</div>
+          <div className="promise-note">Scan for the menu</div>
         </div>
         <div className="promise-copy">
           <Eyebrow>Reach us directly</Eyebrow>
@@ -47,7 +43,7 @@ export default function ContactPage() {
             <li>
               <MessageCircle />
               <span>
-                <strong>WhatsApp</strong> — scan the QR code or tap the button below to chat with us directly.
+                <strong>WhatsApp</strong> — scan the QR code or tap the button below, send “MENU” and we’ll reply with the full menu.
               </span>
             </li>
             <li>
@@ -67,27 +63,31 @@ export default function ContactPage() {
             <li>
               <MapPin />
               <span>
-                <strong>Delivery</strong> — Dehradun, Monday to Saturday. Ask us whether your area is covered.
-              </span>
-            </li>
-            <li>
-              <Navigation />
-              <span>
-                <strong>Kitchen</strong> — {BUSINESS.kitchenAddress}.{' '}
-                <a className="text-link" href={KITCHEN_DIRECTIONS} target="_blank" rel="noreferrer">
-                  Get directions
-                </a>
+                <strong>Kitchen</strong> — <KitchenAddress />
               </span>
             </li>
           </ul>
           <div className="hero-actions">
-            <OrderButton className="button-cream">Chat on WhatsApp</OrderButton>
-            <OrderButton className="button-outline" message={CHECK_DELIVERY_MESSAGE}>Check Delivery</OrderButton>
+            <OrderButton />
           </div>
         </div>
       </section>
 
-      <CallToAction title="Aaj ka lunch, sort kar lete hain?" />
+      <section className="section-flush shell info-grid">
+        <article className="info-card">
+          <Clock3 aria-hidden="true" />
+          <h2>Order times</h2>
+          <p>Lunch: order by 12:30 PM. Dinner: order by 7 PM. Monday to Saturday; Sunday off.</p>
+          <p>{KITCHEN_HOURS}</p>
+        </article>
+        <article className="info-card">
+          <MapPin aria-hidden="true" />
+          <h2>Delivery</h2>
+          <DeliveryFacts areas />
+        </article>
+      </section>
+
+      <CallToAction title="Aaj ka lunch, sort kar lete hain?" helper="Shall we sort today’s lunch?" />
     </main>
   )
 }

@@ -10,6 +10,7 @@ const compare = {
   gte: (a, b) => String(a) >= b,
   lte: (a, b) => String(a) <= b,
   is: (a, b) => String(a ?? null) === b,
+  ilike: (a, b) => String(a ?? '').toLowerCase().includes(b.replace(/%/g, '').toLowerCase()),
   in: (a, b) => b.slice(1, -1).split(',').map((v) => v.replace(/^"|"$/g, '')).includes(String(a)),
 }
 const NOT_FILTERS = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns', 'or'])
@@ -99,7 +100,7 @@ export async function startFakeBackend({ user, tables = {}, port = 0 }) {
 export function sessionCookie(user) {
   const part = (v) => Buffer.from(JSON.stringify(v)).toString('base64url')
   const expires = Math.floor(Date.now() / 1000) + 3600
-  const token = [part({ alg: 'HS256', typ: 'JWT' }), part({ sub: user.id, exp: expires, aal: 'aal2' }), 'c2lnbmF0dXJl'].join('.')
+  const token = [part({ alg: 'HS256', typ: 'JWT' }), part({ sub: user.id, exp: expires, aal: 'aal1', amr: [{ method: 'otp', timestamp: expires - 3600 }] }), 'c2lnbmF0dXJl'].join('.')
   const session = { access_token: token, refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600, expires_at: expires, user }
   return { name: 'sb-localhost-auth-token', value: `base64-${part(session)}` }
 }

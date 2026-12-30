@@ -1,21 +1,25 @@
 'use client'
 
-import Link from 'next/link'
+import { useEffect } from 'react'
 
-export default function ErrorPage({ error, reset }) {
+// Shown when a page crashes. Never show error.message here: only the reference code,
+// which matches the full error in the Vercel logs.
+export default function ErrorPage({ error, retry }) {
+  useEffect(() => {
+    console.error('Page error', error?.digest ?? 'client')
+  }, [error])
+
   return (
-    <main className="app-page">
-      <div className="shell">
-        <div className="app-card app-empty">
-          <h1 className="app-title">This page didn’t load</h1>
-          <p className="app-muted">The problem is on our side. Orders and payments you’ve already made are safe.</p>
-          <div className="app-actions">
-            <button type="button" className="button" onClick={reset}>Try again</button>
-            <Link className="button button-outline" href="/contact">Contact us</Link>
-          </div>
-          {error?.digest && <p className="app-hint">Reference for support: {error.digest}</p>}
+    <main>
+      <section className="not-found shell">
+        <p className="eyebrow">500</p>
+        <h1>Something went wrong</h1>
+        <p>It’s our side, not yours. Please try again, or order on WhatsApp.</p>
+        {error?.digest && <p>Reference: {error.digest}</p>}
+        <div className="hero-actions">
+          <button type="button" className="button" onClick={() => retry()}>Try again</button>
         </div>
-      </div>
+      </section>
     </main>
   )
 }

@@ -1,25 +1,27 @@
 import { CalendarDays, ClipboardList, MapPin, MessageCircle, Truck, Utensils } from 'lucide-react'
 import {
   CallToAction,
-  DeliveryAreas,
+  ButtonLink,
   DeliveryBand,
+  DeliveryFacts,
   Eyebrow,
+  FaqSection,
   OrderButton,
   OrderOnlineButton,
   PageHero,
   PlansSection,
 } from '../../site.jsx'
-import { CHECK_DELIVERY_MESSAGE } from '../../siteData.js'
-import { bowlImages } from '../../images.js'
+import { deliveryFaqs } from '../../siteData.js'
+import { photos } from '../../images.js'
 import { buildMetadata } from '../../metadata.js'
 
 export const metadata = buildMetadata('/tiffin-delivery-dehradun')
 
 const steps = [
   { icon: Utensils, title: 'Explore the Menu', text: 'Choose from the current Garam Dibba vegetarian meals.' },
-  { icon: ClipboardList, title: 'Select Your Plan', text: 'Choose from the separate protein bowl or North Indian lunch plans.' },
+  { icon: ClipboardList, title: 'Select Your Plan', text: 'Choose lunch, dinner, a combo of both, or protein bowls.' },
   { icon: MessageCircle, title: 'Place Your Order', text: 'Send your order on WhatsApp or give us a call.' },
-  { icon: Truck, title: 'Receive Your Meal', text: 'Your meal is delivered according to the current delivery schedule.' },
+  { icon: Truck, title: 'Receive Your Meal', text: 'Dinner reaches you by 8 PM. We confirm lunch timing on WhatsApp.' },
 ]
 
 export default function DeliveryPage() {
@@ -28,12 +30,13 @@ export default function DeliveryPage() {
       <PageHero
         eyebrow="Tiffin delivery • Dehradun"
         title="Tiffin Delivery in Dehradun"
-        image={bowlImages['korean-paneer']}
-        alt="Garam Dibba Korean Paneer bowl packed for tiffin delivery in Dehradun"
+        image={photos.tiffinDelivery.src}
+        alt={photos.tiffinDelivery.alt}
         actions={(
           <>
-            <OrderButton message={CHECK_DELIVERY_MESSAGE}>Check Delivery Availability</OrderButton>
-            <OrderOnlineButton className="button-cream">Order Now</OrderOnlineButton>
+            <OrderOnlineButton />
+            <OrderButton />
+            <ButtonLink to="/meal-plans#dinner-plans" className="button-cream">See dinner plans</ButtonLink>
           </>
         )}
       >
@@ -65,17 +68,16 @@ export default function DeliveryPage() {
           <CalendarDays aria-hidden="true" />
           <h2>Delivery Schedule</h2>
           <p className="info-big">Monday–Saturday</p>
-          <p>Fresh meals on every delivery day, whether you choose a protein bowl or North Indian lunch plan.</p>
+          <p>Lunch: order by 12:30 PM. Dinner: order by 7 PM, delivered by 8 PM. Sunday off.</p>
         </article>
         <article className="info-card">
           <MapPin aria-hidden="true" />
           <h2>Where Does Garam Dibba Deliver?</h2>
-          <p>Garam Dibba currently operates in Dehradun.</p>
-          <DeliveryAreas />
+          <DeliveryFacts areas />
         </article>
       </section>
 
-      <DeliveryBand eyebrow="Delivery near you" title="Looking for Tiffin Delivery Near You?" showOrder>
+      <DeliveryBand eyebrow="Delivery near you" title="Looking for Tiffin Delivery Near You?">
         <p>
           Garam Dibba is an option for customers searching for vegetarian tiffin delivery, home tiffin
           delivery and convenient everyday meals in Dehradun.
@@ -83,6 +85,8 @@ export default function DeliveryPage() {
       </DeliveryBand>
 
       <PlansSection />
+
+      <FaqSection title="Delivery questions" faqs={deliveryFaqs} />
 
       <CallToAction />
     </main>

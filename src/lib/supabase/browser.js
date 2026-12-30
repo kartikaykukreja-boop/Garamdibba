@@ -1,7 +1,7 @@
 'use client'
 
 import { createBrowserClient } from '@supabase/ssr'
-import { cookieOptions } from './cookies.js'
+import { cookieOptions } from './cookieOptions.js'
 
 let client
 

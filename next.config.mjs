@@ -41,10 +41,25 @@ const securityHeaders = [
   ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]),
 ]
 
-const NO_THIRD_PARTY = ['/admin/:path*', '/rider/:path*', '/account/:path*', '/orders/:path*', '/company/:path*']
+const NO_THIRD_PARTY = ['/admin/:path*', '/rider/:path*', '/account/:path*', '/orders/:path*', '/company/:path*', '/login']
 const strictScripts = `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://checkout.razorpay.com https://*.razorpay.com`
 
 const PRIVATE = ['/admin/:path*', '/account/:path*', '/orders/:path*', '/order/:path*', '/rider/:path*', '/company/:path*', '/login', '/auth/:path*', '/api/:path*']
+
+const MOVED_PHOTOS = {
+  '/founder.jpg': 'garam-dibba-co-founder-pooja',
+  '/founder-wide.jpg': 'garam-dibba-co-founder-pooja-wide',
+  '/garam-dabba-art.png': 'garam-dibba-hand-drawn-tiffin-illustration',
+  '/hero-bowl.png': 'garam-dibba-veg-tiffin-dehradun-hero-desktop',
+  '/gallery/dibba-rajma-chawal.jpg': 'garam-dibba-rajma-chawal-lunch-tiffin',
+  '/gallery/dibba-aloo-paratha.jpg': 'garam-dibba-aloo-paratha-with-curd',
+  '/gallery/dibba-chole-bhature.jpg': 'tea-time-chole-bhature',
+  '/gallery/dibba-poha.jpg': 'tea-time-poha',
+  '/gallery/dibba-idli-vada-sambar.jpg': 'tea-time-idli-vada-sambar',
+  '/gallery/dibba-vada-pav.jpg': 'tea-time-vada-pav',
+  '/gallery/dibba-vada-pav-chutney.jpg': 'tea-time-vada-pav-chutneys',
+  '/gallery/dibba-fried-rice-manchurian.jpg': 'tea-time-fried-rice-manchurian',
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -66,13 +81,9 @@ const nextConfig = {
     qualities: [75, 85],
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
-  // The big photos became .webp files; keep old links (image search, shared links) working.
+  // Photos from the earlier site that moved: keep old links (image search, shared links) working.
   async redirects() {
-    return [
-      { source: '/gallery/:name(dibba-(?!branded).*).jpg', destination: '/gallery/:name.webp', permanent: true },
-      { source: '/:name(founder|founder-wide).jpg', destination: '/:name.webp', permanent: true },
-      { source: '/:name(hero-bowl|garam-dabba-art).png', destination: '/:name.webp', permanent: true },
-    ]
+    return Object.entries(MOVED_PHOTOS).map(([source, name]) => ({ source, destination: `/images/${name}.webp`, permanent: true }))
   },
   async headers() {
     return [

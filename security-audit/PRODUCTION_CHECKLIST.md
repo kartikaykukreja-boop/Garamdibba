@@ -6,7 +6,7 @@ Do these in order. ☐ = not done yet.
 1. ☐ **Test project**: SQL Editor → run, in order, `supabase/migrations/002_ordering_spec.sql`, `003_security.sql`, `004_basket.sql`, `005_performance.sql` (faster lists and search). Then run `node --test tests/rls.security.mjs`; all 9 should pass.
 2. ☐ **Production**: create a **separate** Supabase project (Mumbai). Run `supabase/schema.sql` (contains everything). Never reuse the test project's keys.
 3. ☐ **Rotate the test project's secret key** (it was pasted in chat): Project Settings → API Keys → create new secret key → update `.env.local` and Vercel Preview → delete the old key.
-4. ☐ Authentication → Sign In / Providers → Email: keep enabled; **Email OTP expiration: 600 seconds** (10 min); OTP length 8 is fine.
+4. ☐ Authentication → Sign In / Providers → Email: keep enabled; **Email OTP expiration: 600 seconds** (10 min); **Email OTP length: 6** (the login page says "6-digit code").
 5. ☐ Authentication → Rate Limits: emails 100/hour (with Resend), token verifications 30 per 5 min per IP, sign-ups/sign-ins 30 per 5 min per IP (defaults are fine).
 6. ☐ Authentication → Multi-Factor: **App Authenticator (TOTP) enabled** (default on).
 6a. ☐ Authentication → Providers → Email: **Secure email change ON** (both old and new address must confirm), so nobody can move their account onto an admin's email.

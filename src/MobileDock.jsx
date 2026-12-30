@@ -34,6 +34,7 @@ export default function MobileDock() {
         href={whatsappHref()}
         target="_blank"
         rel="noreferrer"
+        aria-label="Get the Garam Dibba menu on WhatsApp"
       >
         <MessageCircle aria-hidden="true" />
         <span>WhatsApp</span>

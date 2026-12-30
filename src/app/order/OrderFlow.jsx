@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
@@ -21,18 +22,18 @@ import {
   Plus,
   ShieldCheck,
   Soup,
-  Sparkles,
+  Repeat,
   TriangleAlert,
   Truck,
   UtensilsCrossed,
 } from 'lucide-react'
 import AddressPicker from '../../components/AddressPicker.jsx'
 import CutoffCountdown from '../../components/CutoffCountdown.jsx'
-import { mealPhrase, useNextOrderable } from '../../components/useNextOrderable.js'
+import { useNextOrderable } from '../../components/useNextOrderable.js'
 import LoginForm from '../login/LoginForm.jsx'
-import { ALLERGENS_VERIFIED, MENUS, MENU_ORDER, bowlAllergens, conflicts, dishFor, quoteOrder } from '../../lib/catalog.js'
-import { MAX_LINES, quoteBasket } from '../../lib/basket.js'
-import { addDays, canOrderFor, formatDate, friendlyDate, isOpenDay, todayIST, weekday } from '../../lib/dates.js'
+import { ALLERGENS_VERIFIED, MENUS, TEST_ITEM, bowlAllergens, conflicts, dishFor, isTestItem, plansForMeal } from '../../lib/catalog.js'
+import { MAX_LINES, MAX_PER_ITEM, SINGLE, linesForItems, planForTerm, quoteBasket, singlePrice } from '../../lib/basket.js'
+import { addDays, canOrderFor, earliestDate, formatDate, friendlyDate, isOpenDay, todayIST, weekday } from '../../lib/dates.js'
 import { slotOptions } from '../../lib/slots.js'
 import {
   ALLERGENS,
@@ -47,29 +48,36 @@ import {
   PREFERENCES,
   PRICES_INCLUDE_GST,
   SUNDAY_CLOSED,
+  deliveryFeeFor,
   slotLabel,
 } from '../../lib/rules.js'
 import { normalisePhone } from '../../lib/validate.js'
-import { bowls } from '../../siteData.js'
+import { bowls, whatsappHref } from '../../siteData.js'
 import { bowlImages } from '../../images.js'
 import { dishImage, menuImages } from '../../dishImages.js'
+import { boxNutritionForDate } from '../../nutrition.js'
+import { nutritionSummary } from '../../nutritionData.js'
 import { checkLocation, createOrder, getCheckoutProfile, getSlotLoad, joinWaitlist } from './actions.js'
 import { confirmPayment } from '../../lib/actions/payment.js'
 import { openRazorpay } from '../../lib/razorpayCheckout.js'
 
 const rupees = (n) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`
-const DRAFT_KEY = 'gd-order-draft-v1'
+const DRAFT_KEY = 'gd-order-draft-v2'
 const STEPS = [
-  { id: 'location', label: 'Location' },
-  { id: 'meal', label: 'Meal' },
   { id: 'plan', label: 'Plan' },
-  { id: 'schedule', label: 'When' },
-  { id: 'addons', label: 'Basket' },
+  { id: 'menu', label: 'Day & food' },
+  { id: 'location', label: 'Address' },
+  { id: 'schedule', label: 'Time' },
+  { id: 'basket', label: 'Basket' },
   { id: 'details', label: 'Details' },
   { id: 'review', label: 'Pay' },
 ]
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const ALL_WEEKDAYS = SUNDAY_CLOSED ? [1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
+const TERM_LABEL = { '1-day': 'Daily', '3-day': '3-Day', '1-week': 'Weekly', '2-week': '2-Week', '4-week': '4-Week' }
+const itemKey = (item) => `${item.menu}|${item.bowlSlug ?? ''}`
+const itemName = (item) => (isTestItem(item) ? TEST_ITEM.name : item.menu === 'north_indian' ? 'Everyday Dabba' : bowls.find((b) => b.slug === item.bowlSlug)?.name ?? 'Bowl of the day')
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const EXTRA_ICON = { food: Soup, drink: CupSoda, sweet: Candy }
 
 function readDraft() {
@@ -125,37 +133,32 @@ function detailsProblem(d) {
   return null
 }
 
-export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, saved, initial }) {
+export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, saved, initial, testItem }) {
   const router = useRouter()
   const next = useNextOrderable(closed)
   const savedLocationOk = Boolean(saved?.point && saved.roadKm != null && saved.roadKm <= MAX_DELIVERY_KM)
 
   // ── Order state ────────────────────────────────────────────
-  const [step, setStep] = useState(savedLocationOk ? 'meal' : 'location')
+  const [step, setStep] = useState('plan')
   const [point, setPoint] = useState(saved?.point ?? null)
   const [loc, setLoc] = useState(
-    savedLocationOk ? { status: 'ok', km: saved.roadKm, far: saved.roadKm > FREE_DELIVERY_KM } : { status: 'idle' },
+    savedLocationOk ? { status: 'ok', km: saved.roadKm, fee: deliveryFeeFor(saved.roadKm), far: saved.roadKm > FREE_DELIVERY_KM } : { status: 'idle' },
   )
   const [addressHint, setAddressHint] = useState('')
-  const [menu, setMenu] = useState(initial.menu ?? null)
-  const [bowlSlug, setBowlSlug] = useState(initial.bowlSlug ?? '')
-  const [planId, setPlanId] = useState(initial.planId ?? null)
-  const [quantity, setQuantity] = useState(initial.quantity ?? 1)
+  // `once` keeps an item out of the repeating plan selected at the start.
+  const [items, setItems] = useState(initial.items ?? [])
+  const [pickedTerm, setTerm] = useState(initial.term ?? null)
   // Meal follows the live cutoff (lunch → dinner → tomorrow) unless a reorder link set it.
   const [meal, setMeal] = useState(initial.meal ?? null)
   const [startDate, setStartDate] = useState(initial.startDate ?? null)
   const [weekdays, setWeekdays] = useState(initial.weekdays?.length ? initial.weekdays : ALL_WEEKDAYS)
   const [slot, setSlot] = useState(initial.slot ?? saved?.defaultSlot ?? null)
   const [extras, setExtras] = useState({})
-  // The basket: finished meal lines. `editing` is the index of the line the Meal / Plan /
-  // When steps are editing (lines.length = a new line), or null when nothing is being edited.
-  const [lines, setLines] = useState([])
-  const [editing, setEditing] = useState(0)
   const [details, setDetails] = useState(() => emptyDetails(saved))
   const [signedIn, setSignedIn] = useState(Boolean(saved))
   const [company, setCompany] = useState(saved?.company ?? null)
   const [payWith, setPayWith] = useState(saved?.company ? 'company' : 'online')
-  const [load, setLoad] = useState(null)
+  const [slotLoad, setSlotLoad] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const checkoutKey = useRef(null) // same key for every retry of this checkout, so it's charged once
@@ -170,65 +173,47 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
     if (initial.fromLink) return
     const draft = readDraft()
     if (!draft) return
-    /* eslint-disable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved draft only exists in the browser
     if (draft.point && !savedLocationOk) setPoint(draft.point)
     if (draft.loc?.status === 'ok' && !savedLocationOk) setLoc(draft.loc)
-    if (draft.menu) setMenu(draft.menu)
-    if (draft.bowlSlug) setBowlSlug(draft.bowlSlug)
-    if (draft.planId) setPlanId(draft.planId)
-    if (draft.quantity) setQuantity(draft.quantity)
-    if (draft.meal) setMeal(draft.meal)
+    if (Array.isArray(draft.items)) setItems(draft.items.filter((i) => MENUS[i?.menu] && i.quantity > 0).slice(0, MAX_LINES))
+    if (Object.hasOwn(TERM_LABEL, draft.term)) setTerm(draft.term)
+    if (MEAL_ORDER.includes(draft.meal)) setMeal(draft.meal)
     if (draft.startDate && draft.startDate >= todayIST()) setStartDate(draft.startDate)
     if (draft.weekdays?.length) setWeekdays(draft.weekdays)
     if (draft.slot) setSlot(draft.slot)
     if (draft.extras) setExtras(draft.extras)
-    if (Array.isArray(draft.lines)) setLines(draft.lines.slice(0, MAX_LINES))
-    if (draft.editing === null || Number.isInteger(draft.editing)) setEditing(draft.editing)
     if (draft.details) setDetails((d) => ({ ...d, ...Object.fromEntries(Object.entries(draft.details).filter(([, v]) => v !== '' && v != null)) }))
-    if (draft.step && STEPS.some((s) => s.id === draft.step)) setStep(draft.step === 'review' ? 'addons' : draft.step)
-    /* eslint-enable react-hooks/set-state-in-effect */
+    if (draft.flowVersion === 3 && draft.step && STEPS.some((s) => s.id === draft.step)) {
+      setStep(draft.step === 'review' ? 'basket' : draft.step)
+    }
   }, [initial.fromLink, savedLocationOk])
 
   useEffect(() => {
     if (!restored.current) return
-    writeDraft({ step, point, loc, menu, bowlSlug, planId, quantity, meal, startDate, weekdays, slot, extras, details, lines, editing })
-  }, [step, point, loc, menu, bowlSlug, planId, quantity, meal, startDate, weekdays, slot, extras, details, lines, editing])
+    writeDraft({ flowVersion: 3, step, point, loc, items, term: pickedTerm, meal, startDate, weekdays, slot, extras, details })
+  }, [step, point, loc, items, pickedTerm, meal, startDate, weekdays, slot, extras, details])
 
   // Default meal and date follow the live cutoff: lunch → tonight's dinner → tomorrow's lunch.
   useEffect(() => {
     if (!next) return
-    /* eslint-disable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the default meal follows the live cutoff clock
     if (!meal) setMeal(next.meal)
-    if (!startDate) setStartDate(next.date)
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [next, meal, startDate])
+    if (!startDate) setStartDate(meal ? earliestDate(meal, next.now, closed) : next.date)
+  }, [next, meal, startDate, closed])
 
   // ── Derived values ─────────────────────────────────────────
-  const plan = menu && planId ? MENUS[menu].plans.find((p) => p.id === planId) : null
+  const term = pickedTerm ?? SINGLE
+  const isPlan = term !== SINGLE
+  const hasRepeat = items.some((item) => !item.once && !isTestItem(item) && planForTerm(item.menu, term, meal))
   const extrasList = useMemo(() => Object.entries(extras).filter(([, qty]) => qty > 0).map(([id, qty]) => ({ id, qty })), [extras])
-  // The line being edited (Meal / Plan / When steps).
-  const quote = useMemo(
-    () =>
-      menu && planId && meal && startDate
-        ? quoteOrder({ menu, planId, quantity, startDate, weekdays, meal, bowlSlug, allergies: details.allergies, closed })
-        : null,
-    [menu, planId, quantity, startDate, weekdays, meal, bowlSlug, details.allergies, closed],
+  const basketLines = useMemo(
+    () => (meal && startDate ? linesForItems({ items, term, meal, startDate, weekdays, slot }) : []),
+    [items, term, meal, startDate, weekdays, slot],
   )
-  const draftLine = useMemo(
-    () => ({ menu, planId, bowlSlug, quantity, meal, startDate, weekdays, slot }),
-    [menu, planId, bowlSlug, quantity, meal, startDate, weekdays, slot],
-  )
-  const draftReady = Boolean(menu && planId && meal && startDate && slot && quote && !quote.problem)
-  // Everything in the basket, including the line being edited once it's complete.
-  const basketLines = useMemo(() => {
-    const all = [...lines]
-    if (editing != null && draftReady) all[Math.min(editing, all.length)] = draftLine
-    return all
-  }, [lines, editing, draftReady, draftLine])
-  const basketMenus = useMemo(() => [...new Set([...basketLines.map((l) => l.menu), menu].filter(Boolean))], [basketLines, menu])
   const menuExtras = useMemo(
-    () => extrasCatalog.filter((x) => !basketMenus.length || x.menus.some((m) => basketMenus.includes(m))),
-    [extrasCatalog, basketMenus],
+    () => extrasCatalog.filter((x) => !items.length || x.menus.some((m) => items.some((i) => i.menu === m))),
+    [extrasCatalog, items],
   )
   const basket = useMemo(
     () =>
@@ -237,32 +222,34 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
         : null,
     [basketLines, details.allergies, closed, loc.km, extrasList, extrasCatalog],
   )
-  const firstDate = quote?.schedule[0]?.date ?? startDate
-  const firstDish = menu && firstDate ? dishFor(menu, firstDate, bowlSlug) : null
-  const lineImage = (line) => dishImage(line.menu, dishFor(line.menu, line.startDate, line.bowlSlug))
-  const heroImage = basketLines[0] ? lineImage(basketLines[0]) : menu ? (firstDish ? dishImage(menu, firstDish) : menuImages[menu]) : menuImages.north_indian
+  const firstDate = basket?.lines.map((l) => l.quote.schedule[0]?.date).filter(Boolean).sort()[0] ?? startDate
+  const load = slotLoad?.date === firstDate && slotLoad.meal === meal ? slotLoad.result : null
+  const mealCount = items.reduce((sum, i) => sum + i.quantity, 0)
+  const itemImage = (item) => (startDate ? dishImage(item.menu, dishFor(item.menu, startDate, item.bowlSlug, meal)) : menuImages[item.menu])
+  const heroImage = items[0] ? itemImage(items[0]) : menuImages.north_indian
   const slots = useMemo(
     () => (meal && firstDate && next ? slotOptions({ meal, date: firstDate, roadKm: loc.km ?? null, load, now: next.now }) : []),
     [meal, firstDate, next, loc.km, load],
   )
   const slotOk = slots.some((s) => s.id === slot && s.available)
+  const checkingSlots = ['schedule', 'basket', 'details', 'review'].includes(step)
 
   // Slot fill for the first delivery date.
   useEffect(() => {
-    if (!meal || !firstDate) return
+    if (!meal || !firstDate || !checkingSlots) return
     let live = true
-    getSlotLoad({ date: firstDate, meal }).then((result) => live && setLoad(result))
+    getSlotLoad({ date: firstDate, meal }).then((result) => live && setSlotLoad({ date: firstDate, meal, result }))
     return () => {
       live = false
     }
-  }, [meal, firstDate])
+  }, [meal, firstDate, checkingSlots])
 
   // Keep the chosen slot valid when the date, meal or distance changes.
   useEffect(() => {
     if (!slots.length) return
     if (!slots.some((s) => s.id === slot && s.available)) {
       const first = slots.find((s) => s.available)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the slot list changes with the clock and live bookings
       if (first && first.id !== slot) setSlot(first.id)
     }
   }, [slots, slot])
@@ -287,18 +274,21 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
   function problemFor(id) {
+    if (id === 'plan' && !pickedTerm) return 'Choose a plan to continue.'
     if (id === 'location') {
       if (loc.status === 'checking') return 'Checking your location…'
       if (loc.status !== 'ok') return 'Drop a pin inside our delivery area to continue.'
     }
-    if (id === 'meal') {
-      if (!menu) return 'Pick Everyday Dabba or a Protein Bowl.'
-      if (bowlSlug && conflicts(bowlAllergens(bowlSlug), details.allergies).length) return 'That bowl isn’t safe for your allergies. Pick another one.'
+    if (id === 'menu') {
+      if (!meal || !startDate || !canOrderFor(startDate, meal, next?.now ?? new Date(), closed)) return 'Choose an available delivery date.'
+      if (!items.length) return 'Add at least one meal to continue.'
+      if (isPlan && !hasRepeat) return term === '4-week'
+        ? 'The 4-Week plan needs an Everyday Dabba. Add one, or choose a shorter plan for protein bowls.'
+        : 'Choose at least one meal for your plan, or switch to Daily.'
     }
-    if (id === 'plan' && !plan) return 'Pick a single meal or a plan.'
     if (id === 'schedule') {
-      if (!quote) return 'Pick a date.'
-      if (quote.problem) return quote.problem
+      if (!basket) return 'Pick a date.'
+      if (basket.problem) return basket.problem
       if (!canOrderFor(firstDate, meal, next?.now ?? new Date(), closed)) return `Orders for that ${MEALS[meal].label.toLowerCase()} have closed. Pick a later date.`
       if (load?.soldOut && firstDate === todayIST()) return `Sold out for today’s ${MEALS[meal].label.toLowerCase()}. Order for the next meal or tomorrow.`
       if (!slotOk) return 'Pick a delivery slot.'
@@ -319,73 +309,32 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   function continueFrom(current) {
     const problem = problemFor(current)
     if (problem) return setError(problem)
-    if (current === 'schedule') commitDraft()
-    if (current === 'addons' && !basketLines.length) return setError('Your basket is empty. Add a meal first.')
     const order = STEPS.map((s) => s.id)
     let target = order[order.indexOf(current) + 1]
+    if (target === 'location' && loc.status === 'ok') target = 'schedule'
     if (target === 'details' && detailsDone) target = 'review'
     go(target)
   }
 
-  // Puts the line being edited into the basket.
-  function commitDraft() {
-    if (editing == null || !draftReady) return lines.length
-    const nextLines = [...lines]
-    nextLines[Math.min(editing, nextLines.length)] = draftLine
-    setLines(nextLines)
-    setEditing(null)
-    return nextLines.length
+  // ── Basket ─────────────────────────────────────────────────
+  const quantityOf = (item) => items.find((i) => itemKey(i) === itemKey(item))?.quantity ?? 0
+
+  function setQuantity(item, quantity) {
+    setError('')
+    const qty = Math.max(0, Math.min(MAX_PER_ITEM, quantity))
+    setItems((list) => {
+      if (!qty) return list.filter((i) => itemKey(i) !== itemKey(item))
+      if (list.some((i) => itemKey(i) === itemKey(item))) return list.map((i) => (itemKey(i) === itemKey(item) ? { ...i, quantity: qty } : i))
+      return [...list, { menu: item.menu, bowlSlug: item.bowlSlug ?? '', quantity: qty }]
+    })
   }
 
-  function loadLine(line) {
-    setMenu(line.menu)
-    setBowlSlug(line.bowlSlug ?? '')
-    setPlanId(line.planId)
-    setQuantity(line.quantity)
-    setMeal(line.meal)
-    setStartDate(line.startDate)
-    setWeekdays(line.weekdays?.length ? line.weekdays : ALL_WEEKDAYS)
-    setSlot(line.slot)
-  }
+  const setOnce = (item, once) => setItems((list) => list.map((i) => (itemKey(i) === itemKey(item) ? { ...i, once } : i)))
 
-  function editLine(index) {
-    if (editing != null && editing !== index) commitDraft()
-    loadLine(lines[index])
-    setEditing(index)
-    go('meal')
-  }
-
-  // "Add a Protein Bowl too": a new line, keeping the same day and slot as a starting point.
-  function addLine(menuId) {
-    const count = commitDraft()
-    if (count >= MAX_LINES) return setError(`You can order up to ${MAX_LINES} different meals at once.`)
-    setEditing(count)
-    setMenu(menuId)
-    setBowlSlug('')
-    setPlanId(null)
-    setQuantity(1)
-    setWeekdays(ALL_WEEKDAYS)
-    go('meal')
-  }
-
-  function removeLine(index) {
-    const nextLines = lines.filter((_, i) => i !== index)
-    setLines(nextLines)
-    if (!nextLines.length) {
-      setEditing(0)
-      setMenu(null)
-      setPlanId(null)
-      go('meal')
-    }
-  }
-
-  // Going back to Meal / Plan / When from the basket edits the last line.
-  function goStep(id) {
-    if (['meal', 'plan', 'schedule'].includes(id) && editing == null && lines.length) {
-      loadLine(lines[lines.length - 1])
-      setEditing(lines.length - 1)
-    }
-    go(id)
+  // Switching lunch ↔ dinner moves the date on if today's cutoff for that meal has passed.
+  function chooseMeal(id) {
+    setMeal(id)
+    if (next && (!startDate || !canOrderFor(startDate, id, next.now, closed))) setStartDate(earliestDate(id, next.now, closed))
   }
 
   // Jump back only to steps already reachable.
@@ -414,16 +363,16 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   // ── Pay ────────────────────────────────────────────────────
   async function pay() {
     if (paying.current) return // second tap before the button has re-rendered as busy
-    for (const id of ['location', 'details']) {
+    for (const id of ['plan', 'menu', 'location', 'schedule', 'details']) {
       const problem = problemFor(id)
       if (problem) {
-        setError(problem)
-        return go(id)
+        go(id)
+        return setError(problem)
       }
     }
     if (!basket || !basketLines.length) {
       setError('Your basket is empty. Add a meal first.')
-      return goStep('meal')
+      return go('menu')
     }
     if (basket.problem) return setError(basket.problem)
     setBusy(true)
@@ -467,15 +416,22 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
         },
         onFailure: (message) => setError(`${message} You can try again, or pick another UPI app or card.`),
       })
-    } catch (loadError) {
+    } catch {
       setBusy(false)
-      setError(loadError.message)
+      setError('We couldn’t open the payment window. Check your internet connection and try again.')
     }
   }
 
   // ── Render ─────────────────────────────────────────────────
   const mealWord = meal ? MEALS[meal].label.toLowerCase() : 'meal'
-  const unit = menu ? MENUS[menu].unit : 'box'
+  const now = next?.now
+  const unsafeNote = (allergens) => {
+    const bad = conflicts(allergens, details.allergies)
+    return bad.length ? `Contains ${bad.map((a) => ALLERGENS.find((x) => x.id === a)?.label.toLowerCase()).join(', ')}` : ''
+  }
+  const dabba = startDate ? dishFor('north_indian', startDate, undefined, meal) : null
+  const bowlOfDay = startDate ? dishFor('protein_bowl', startDate) : null
+  const planLines = basket?.lines.filter((l) => l.quote.plan.boxes > 1) ?? []
   const ctaLabel =
     step === 'review'
       ? busy
@@ -483,8 +439,10 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
         : payWith === 'company'
           ? `Place order · ${rupees(basket?.total)}`
           : `Pay ${rupees(basket?.total)}`
-      : step === 'addons' && !extrasList.length
-        ? 'No add-ons, continue'
+      : step === 'plan'
+        ? 'Choose day & food'
+        : step === 'basket'
+        ? 'Checkout'
         : 'Continue'
 
   return (
@@ -508,7 +466,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
               className={`${s.id === step ? 'is-current' : ''} ${done ? 'is-done' : ''}`}
               aria-current={s.id === step ? 'step' : undefined}
               disabled={!reachable || busy}
-              onClick={() => goStep(s.id)}
+              onClick={() => go(s.id)}
             >
               <span>{done ? <Check size={12} aria-hidden="true" /> : i + 1}</span>
               {s.label}
@@ -519,7 +477,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
       <div className="of-layout">
         <div className="of-main">
-          {step !== 'location' && loc.status === 'ok' && (
+          {step !== 'plan' && step !== 'location' && loc.status === 'ok' && (
             <button type="button" className="of-locbar" onClick={() => go('location')}>
               <MapPin size={16} aria-hidden="true" />
               <span>
@@ -531,7 +489,35 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
             </button>
           )}
 
-          {/* 1 · Location */}
+          {step === 'plan' && (
+            <section className="app-card of-step">
+              <h2 className="of-title">Choose your meal plan</h2>
+              <p className="app-muted">Choose lunch or dinner, then how many days you’d like to order for.</p>
+              <div className="app-segment of-meal-toggle" role="radiogroup" aria-label="Meal">
+                {MEAL_ORDER.map((id) => (
+                  <button key={id} type="button" role="radio" aria-checked={meal === id} className={meal === id ? 'is-active' : ''} onClick={() => chooseMeal(id)}>
+                    {MEALS[id].label}
+                  </button>
+                ))}
+              </div>
+              <div className="of-plan-grid" role="radiogroup" aria-label="Plan length">
+                {plansForMeal('north_indian', meal).map((plan) => {
+                  const bowl = planForTerm('protein_bowl', plan.term, meal)
+                  return (
+                    <button key={plan.term} type="button" role="radio" aria-checked={pickedTerm === plan.term} className={`of-plan ${pickedTerm === plan.term ? 'is-active' : ''}`} onClick={() => { setError(''); setTerm(plan.term) }}>
+                      <strong>{TERM_LABEL[plan.term]}</strong>
+                      <span className="of-plan-meta">{count(plan.boxes, 'delivery day')}</span>
+                      <span>Everyday Dabba <b>{rupees(plan.total)}</b></span>
+                      {bowl && <span>Protein Bowl <b>{rupees(bowl.total)}</b></span>}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="app-hint">Prices are for one box or bowl on each delivery day. We deliver Monday to Saturday.</p>
+              <Link className="text-link" href="/meal-plans#combo">See lunch + dinner combo plans</Link>
+            </section>
+          )}
+
           {step === 'location' && (
             <section className="app-card of-step">
               <h2 className="of-title">Where should we bring your dibba?</h2>
@@ -555,159 +541,76 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
             </section>
           )}
 
-          {/* 2 · Choose a meal */}
-          {step === 'meal' && (
+          {step === 'menu' && (
             <section className="app-card of-step">
-              <h2 className="of-title">What’s for {next ? mealPhrase(next) : 'lunch'}?</h2>
-              <div className="of-menu-cards">
-                {MENU_ORDER.map((id) => {
-                  const m = MENUS[id]
-                  const dish = next ? dishFor(id, next.date) : null
-                  const from = Math.min(...m.plans.map((p) => p.price))
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`of-menu-card ${menu === id ? 'is-active' : ''} ${id === 'protein_bowl' ? 'is-bowls' : ''}`}
-                      aria-pressed={menu === id}
-                      onClick={() => {
-                        if (menu !== id) {
-                          setMenu(id)
-                          setPlanId(null)
-                          setBowlSlug('')
-                        }
-                      }}
-                    >
-                      <span className="of-menu-photo">
-                        <Image src={dish ? dishImage(id, dish) : menuImages[id]} alt="" fill sizes="(max-width: 700px) 100vw, 360px" placeholder="blur" />
-                        {menu === id && <span className="of-check"><Check size={18} aria-hidden="true" /></span>}
-                      </span>
-                      <span className="of-menu-body">
-                        <strong>{m.name}</strong>
-                        <small>{m.blurb}</small>
-                        {dish && (
-                          <span className="of-today">
-                            {next.date === todayIST(next.now) ? 'Today' : formatDate(next.date, { weekday: 'long' })}: <b>{dish.name}</b>
-                          </span>
-                        )}
-                        <span className="of-from">from {rupees(from)}/{m.unit}</span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-              {menu === 'north_indian' && <p className="app-hint">Seasonal sabzi may change based on freshness.</p>}
+              <h2 className="of-title">Choose your delivery day</h2>
+              <p className="app-muted">{MEALS[meal]?.label} · {TERM_LABEL[term]}{isPlan ? ' plan' : ' order'} <button type="button" className="app-linkbutton" onClick={() => go('plan')}>Change plan</button></p>
+              <DateChips meal={meal} value={startDate} onChange={setStartDate} closed={closed} now={now} />
 
-              {menu === 'protein_bowl' && (
+              <h3 className="of-subtitle">Everyday Dabba</h3>
+              <p className="app-hint">{isPlan ? 'The kitchen serves the scheduled dish each day. This is the dish for your selected start date.' : 'This is the Everyday Dabba for the date you picked. Choose how many you need.'}</p>
+              <MenuItem
+                wide
+                item={{ menu: 'north_indian' }}
+                image={dabba ? dishImage('north_indian', dabba) : menuImages.north_indian}
+                name={dabba ? dabba.name : 'Everyday Dabba'}
+                note={dabba?.sides ?? MENUS.north_indian.blurb}
+                nutrition={dabba ? boxNutritionForDate(meal, startDate) : null}
+                price={planForTerm('north_indian', term, meal).price}
+                warning={dabba ? unsafeNote(dabba.allergens) : ''}
+                quantity={quantityOf({ menu: 'north_indian' })}
+                setQuantity={setQuantity}
+              />
+
+              <h3 className="of-subtitle">Protein Bowls</h3>
+              <p className="app-hint">{planForTerm('protein_bowl', term, meal)
+                ? 'Pick any of the available bowls and choose the quantity you want.'
+                : 'Protein Bowl plans go up to 2-Week. You can add bowls once with the first delivery of your 4-Week Dabba plan.'}</p>
+              <div className="of-item-grid">
+                {bowls.filter((b) => !b.onRequest).map((b) => (
+                  <MenuItem
+                    key={b.slug}
+                    item={{ menu: 'protein_bowl', bowlSlug: b.slug }}
+                    image={bowlImages[b.slug]}
+                    name={b.name}
+                    nutrition={b.nutrition}
+                    price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
+                    warning={unsafeNote(bowlAllergens(b.slug))}
+                    quantity={quantityOf({ menu: 'protein_bowl', bowlSlug: b.slug })}
+                    setQuantity={setQuantity}
+                  />
+                ))}
+                <MenuItem
+                  item={{ menu: 'protein_bowl' }}
+                  image={bowlOfDay ? dishImage('protein_bowl', bowlOfDay) : menuImages.protein_bowl}
+                  name="Bowl of the day"
+                  note={bowlOfDay ? `${bowlOfDay.name.replace(' Bowl', '')} that day, different daily on a plan` : 'A different bowl each day'}
+                  nutrition={bowls.find(({ slug }) => slug === bowlOfDay?.bowlSlug)?.nutrition}
+                  price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
+                  warning={bowlOfDay ? unsafeNote(bowlOfDay.allergens) : ''}
+                  quantity={quantityOf({ menu: 'protein_bowl' })}
+                  setQuantity={setQuantity}
+                />
+              </div>
+              {bowls.some((b) => b.onRequest) && <p className="app-hint">Paneer Pasanda is available on request. <a href={whatsappHref('Paneer Pasanda Bowl')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>.</p>}
+              {testItem && (
                 <>
-                  <h3 className="of-subtitle">Pick your bowl</h3>
-                  <div className="of-bowl-grid">
-                    <BowlChoice
-                      active={!bowlSlug}
-                      onClick={() => setBowlSlug('')}
-                      image={next ? dishImage('protein_bowl', dishFor('protein_bowl', next.date)) : menuImages.protein_bowl}
-                      name="Daily rotation"
-                      note="A different bowl each day"
-                    />
-                    {bowls.map((b) => {
-                      const bad = conflicts(bowlAllergens(b.slug), details.allergies)
-                      return (
-                        <BowlChoice
-                          key={b.slug}
-                          active={bowlSlug === b.slug}
-                          disabled={bad.length > 0}
-                          onClick={() => setBowlSlug(b.slug)}
-                          image={bowlImages[b.slug]}
-                          name={b.name}
-                          note={`${b.protein}g protein`}
-                          warning={bad.length ? `Contains ${bad.map((a) => ALLERGENS.find((x) => x.id === a)?.label.toLowerCase()).join(', ')}` : ''}
-                        />
-                      )
-                    })}
+                  <h3 className="of-subtitle">For testing only</h3>
+                  <div className="of-test-item">
+                    <span><strong>{TEST_ITEM.name}</strong><small>Real {rupees(TEST_ITEM.price)} payment, no delivery fee. Not shown on the live website.</small></span>
+                    <Quantity name={TEST_ITEM.name} value={quantityOf({ menu: 'protein_bowl', bowlSlug: TEST_ITEM.slug })} onChange={(q) => setQuantity({ menu: 'protein_bowl', bowlSlug: TEST_ITEM.slug }, q)} />
                   </div>
                 </>
               )}
+              <p className="app-hint">Seasonal sabzi may change based on freshness.</p>
             </section>
           )}
 
-          {/* 3 · Single meal or plan */}
-          {step === 'plan' && menu && (
+          {/* 3 · Schedule */}
+          {step === 'schedule' && (
             <section className="app-card of-step">
-              <h2 className="of-title">One meal, or a plan?</h2>
-              <p className="app-muted">The more you plan, the less you pay. Every plan is prepaid meal credits you can skip or pause.</p>
-              <div className="of-plan-grid">
-                {MENUS[menu].plans.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`of-plan ${planId === p.id ? 'is-active' : ''}`}
-                    aria-pressed={planId === p.id}
-                    onClick={() => setPlanId(p.id)}
-                  >
-                    {p.tag && <em className={p.tag === 'Best value' ? 'is-best' : ''}>{p.tag}</em>}
-                    <strong>{p.boxes === 1 ? 'Single meal' : p.name.replace(' Plan', '')}</strong>
-                    <span className="of-plan-price">{rupees(p.price)}<small>/{MENUS[menu].unit}</small></span>
-                    <span className="of-plan-meta">{p.boxes} {p.boxes === 1 ? MENUS[menu].unit : MENUS[menu].units} · {rupees(p.total)}</span>
-                    {p.savings > 0 ? <span className="of-save">You save {rupees(p.savings)}</span> : <span className="of-save is-none">Try us out</span>}
-                  </button>
-                ))}
-              </div>
-              {plan?.boxes === 1 && (() => {
-                const three = MENUS[menu].plans.find((p) => p.boxes === 3)
-                return three ? (
-                  <button type="button" className="of-nudge" onClick={() => setPlanId(three.id)}>
-                    <Sparkles size={18} aria-hidden="true" />
-                    <span>3 days at {rupees(three.price)}/{MENUS[menu].unit}, save {rupees(three.savings)}.</span>
-                    <b>Switch</b>
-                  </button>
-                ) : null
-              })()}
-              {loc.far && FREE_DELIVERY_MIN_MEALS != null && plan && plan.boxes < FREE_DELIVERY_MIN_MEALS && (
-                <p className="app-hint"><Truck size={14} aria-hidden="true" /> Weekly plans and longer get free delivery to your area.</p>
-              )}
-              <div className="of-qty">
-                <span>{MENUS[menu].units[0].toUpperCase() + MENUS[menu].units.slice(1)} per delivery</span>
-                <Stepper value={quantity} onChange={setQuantity} min={1} max={20} />
-              </div>
-            </section>
-          )}
-
-          {/* 4 · Schedule */}
-          {step === 'schedule' && plan && (
-            <section className="app-card of-step">
-              <h2 className="of-title">When should we deliver?</h2>
-              <div className="app-segment of-meal-toggle" role="radiogroup" aria-label="Meal">
-                {MEAL_ORDER.map((id) => (
-                  <button key={id} type="button" role="radio" aria-checked={meal === id} className={meal === id ? 'is-active' : ''} onClick={() => setMeal(id)}>
-                    {MEALS[id].label} <small>{MEALS[id].window}</small>
-                  </button>
-                ))}
-              </div>
-
-              <h3 className="of-subtitle">{plan.boxes === 1 ? 'Day' : 'Start from'}</h3>
-              <DateChips meal={meal} value={startDate} onChange={setStartDate} closed={closed} now={next?.now} />
-
-              {plan.boxes > 1 && (
-                <>
-                  <h3 className="of-subtitle">Deliver on</h3>
-                  <div className="of-days" role="group" aria-label="Delivery days">
-                    {ALL_WEEKDAYS.map((d) => {
-                      const on = weekdays.includes(d)
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          aria-pressed={on}
-                          className={on ? 'is-active' : ''}
-                          onClick={() => setWeekdays((w) => (on ? (w.length > 1 ? w.filter((x) => x !== d) : w) : [...w, d].sort()))}
-                        >
-                          {DAY_SHORT[d]}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </>
-              )}
+              <h2 className="of-title">Choose a delivery time</h2>
+              <p className="app-muted">{MEALS[meal]?.label} · {formatDate(firstDate)} <button type="button" className="app-linkbutton" onClick={() => go('menu')}>Change day</button></p>
 
               <h3 className="of-subtitle">Delivery slot</h3>
               {load?.soldOut && firstDate === todayIST() ? (
@@ -733,68 +636,54 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
               {slots[0]?.late && <p className="app-hint">Ordered now? Arrives {slots.map((s) => s.label).join(' or ')}.</p>}
               {loc.far && <p className="app-hint">Your area gets the later slots so our riders can plan the route.</p>}
 
-              {quote && !quote.problem && (
+              {basket && !basket.problem && startDate && (
                 <div className="of-schedule">
                   <p>
                     <CalendarDays size={16} aria-hidden="true" />
-                    {quote.schedule.length === 1 ? (
-                      <span><b>{formatDate(quote.schedule[0].date, { weekday: 'long', day: 'numeric', month: 'short' })}</b> · {slotLabel(meal, slot)}</span>
-                    ) : (
-                      <span><b>{quote.schedule.length} {MENUS[menu].units}</b> · {formatDate(quote.schedule[0].date)} → {formatDate(quote.endDate)} · {slotLabel(meal, slot)}</span>
-                    )}
+                    <span><b>{formatDate(firstDate, { weekday: 'long', day: 'numeric', month: 'short' })}</b> · {slotLabel(meal, slot)}</span>
                   </p>
-                  {quote.schedule.length > 1 && (
-                    <ol>
-                      {quote.schedule.slice(0, 6).map((s) => <li key={s.date}><span>{formatDate(s.date)}</span>{s.item.replace('Everyday Dabba: ', '')}</li>)}
-                      {quote.schedule.length > 6 && <li className="app-muted">+ {quote.schedule.length - 6} more</li>}
-                    </ol>
-                  )}
-                  {quote.skippedForAllergy.length > 0 && (
-                    <p className="app-hint">Skipped for your allergies (credit kept): {quote.skippedForAllergy.map((d) => formatDate(d)).join(', ')}.</p>
-                  )}
                 </div>
               )}
-              {quote?.problem && <p className="app-alert app-alert-error"><TriangleAlert size={16} aria-hidden="true" /> {quote.problem}</p>}
+              {isPlan && <PlanSchedule
+                items={items.filter((item) => !isTestItem(item) && planForTerm(item.menu, term, meal))}
+                setOnce={setOnce}
+                weekdays={weekdays}
+                setWeekdays={setWeekdays}
+                lines={planLines}
+              />}
+              {basket?.problem && <p className="app-alert app-alert-error"><TriangleAlert size={16} aria-hidden="true" /> {basket.problem}</p>}
             </section>
           )}
 
-          {/* 5 · Basket and add-ons */}
-          {step === 'addons' && (
+          {/* 4 · Basket and add-ons */}
+          {step === 'basket' && (
             <section className="app-card of-step">
               <h2 className="of-title">Your basket</h2>
               <ul className="of-basket">
-                {basket?.lines.map((line, i) => (
-                  <li key={i}>
-                    <span className="of-basket-photo"><Image src={lineImage(line)} alt="" fill sizes="96px" placeholder="blur" /></span>
+                {items.map((item, index) => {
+                  const quote = basket?.lines[index]?.quote
+                  return <li key={itemKey(item)}>
+                    <span className="of-basket-photo"><Image src={itemImage(item)} alt="" fill sizes="96px" placeholder="blur" /></span>
                     <span className="of-basket-copy">
-                      <strong>{MENUS[line.menu].name}{line.quote.bowl ? `: ${line.quote.bowl.name}` : ''}</strong>
+                      <strong>{itemName(item)}</strong>
                       <small>
-                        {line.quote.plan.boxes === 1 ? 'Single meal' : line.quote.plan.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
-                        {' · '}{MEALS[line.meal].label} {friendlyDate(line.quote.schedule[0].date, next?.now)}, {slotLabel(line.meal, line.slot)}
+                        {item.menu === 'north_indian' && dabba ? `${dabba.name} · ` : !item.bowlSlug && bowlOfDay && item.menu === 'protein_bowl' ? `${bowlOfDay.name} · ` : ''}
+                        {rupees(quote?.plan.price ?? singlePrice(item, meal))} each{quote?.plan.boxes > 1 && ` × ${quote.plan.boxes} days`}
                       </small>
-                      <span className="of-basket-actions">
-                        <button type="button" className="app-linkbutton" onClick={() => editLine(i)}>Edit</button>
-                        <button type="button" className="app-linkbutton app-danger" onClick={() => removeLine(i)}>Remove</button>
-                      </span>
                     </span>
-                    <b>{rupees(line.quote.mealsTotal)}</b>
+                    <Quantity small name={itemName(item)} value={item.quantity} onChange={(q) => setQuantity(item, q)} />
+                    <b>{rupees(quote?.mealsTotal ?? singlePrice(item, meal) * item.quantity)}</b>
                   </li>
-                ))}
+                })}
               </ul>
-              {basketLines.length < MAX_LINES && (
-                <div className="of-addmore">
-                  {MENU_ORDER.filter((id) => !basketLines.some((l) => l.menu === id)).map((id) => (
-                    <button key={id} type="button" className={`of-addmore-card ${id === 'protein_bowl' ? 'is-bowls' : ''}`} onClick={() => addLine(id)}>
-                      <span className="of-addmore-photo"><Image src={menuImages[id]} alt="" fill sizes="72px" placeholder="blur" /></span>
-                      <span><b>+ Add {id === 'protein_bowl' ? 'a Protein Bowl' : 'an Everyday Dabba'} too</b><small>Same delivery, one payment{loc.far ? ', one delivery fee' : ''}.</small></span>
-                    </button>
-                  ))}
-                  <button type="button" className="app-linkbutton" onClick={() => addLine(menu ?? 'north_indian')}>+ Add another meal</button>
-                </div>
+              {!items.length && <p className="app-muted">Your basket is empty.</p>}
+              <button type="button" className="app-linkbutton of-more" onClick={() => go('menu')}>+ Add more meals</button>
+              {isPlan && (
+                <p className="app-hint"><Repeat size={14} aria-hidden="true" /> The total covers your whole {TERM_LABEL[term]} plan. <button type="button" className="app-linkbutton" onClick={() => go('plan')}>Change plan</button></p>
               )}
 
               <h2 className="of-title of-title-gap">Anything with that?</h2>
-              <p className="app-muted">Optional. Nothing is added unless you tap it. Add-ons come with your first {unit}.</p>
+              <p className="app-muted">Optional. Nothing is added unless you tap it. Add-ons come with your first delivery.</p>
               <ExtrasRow title="From our kitchen" items={menuExtras.filter((x) => x.kind === 'food')} extras={extras} setExtras={setExtras} />
               <ExtrasRow title="Thanda chahiye?" note="Something cold, packed chilled away from your hot dibba." items={menuExtras.filter((x) => x.kind === 'drink')} extras={extras} setExtras={setExtras} />
               <ExtrasRow title="Kuch meetha ho jaaye?" note="Something sweet." items={menuExtras.filter((x) => x.kind === 'sweet')} extras={extras} setExtras={setExtras} />
@@ -805,7 +694,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
             </section>
           )}
 
-          {/* 6 + 7 · Login, profile and preferences */}
+          {/* 5 · Login, profile and preferences */}
           {step === 'details' && (
             <section className="app-card of-step">
               {!signedIn ? (
@@ -820,31 +709,37 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
             </section>
           )}
 
-          {/* 8 · Review and pay */}
+          {/* 6 · Review, optional plan, pay */}
           {step === 'review' && basket && (
             <section className="app-card of-step of-review">
               <div className="of-review-hero">
                 <Image src={heroImage} alt="" fill sizes="(max-width: 900px) 100vw, 640px" placeholder="blur" />
                 <span>
-                  <small>{basket.lines.length > 1 ? `${basket.lines.length} meals, one payment` : MENUS[basket.lines[0].menu].name}</small>
-                  <strong>{basket.lines.map((l) => (l.quote.bowl ? l.quote.bowl.name : MENUS[l.menu].name)).join(' + ')}</strong>
+                  <small>{MEALS[meal].label} {friendlyDate(firstDate, now)}, {slotLabel(meal, slot)}</small>
+                  <strong>{count(mealCount, 'meal')} in one delivery</strong>
                 </span>
               </div>
               <h2 className="of-title">Review and pay</h2>
 
               <ul className="of-lines">
                 {basket.lines.map((line, i) => (
-                  <li key={i}>
+                  <li key={itemKey(items[i])}>
                     <span>
-                      {MENUS[line.menu].name}{line.quote.bowl ? `: ${line.quote.bowl.name}` : ''} · {line.quote.plan.boxes === 1 ? 'single meal' : line.quote.plan.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
+                      {itemName(items[i])} × {line.quantity}
                       <small>
-                        {line.quote.plan.boxes} × {rupees(line.quote.plan.price)}{line.quantity > 1 ? ` × ${line.quantity}` : ''} · {MEALS[line.meal].label}, {slotLabel(line.meal, line.slot)} · from {friendlyDate(line.quote.schedule[0].date, next?.now)}
-                        {line.quote.schedule.length > 1 && <>, last box {formatDate(line.quote.endDate)}, use by {formatDate(line.quote.validUntil)}</>}
+                        {line.quote.plan.boxes > 1 ? `${line.quote.plan.boxes} days × ` : isPlan ? 'Once × ' : ''}{rupees(line.quote.plan.price)}
+                        {line.quote.plan.boxes > 1 && <> · last box {formatDate(line.quote.endDate)}, use by {formatDate(line.quote.validUntil)}</>}
                       </small>
                     </span>
                     <b>{rupees(line.quote.mealsTotal)}</b>
                   </li>
                 ))}
+              </ul>
+              <button type="button" className="app-linkbutton of-more" onClick={() => go('menu')}>Change meals</button>
+
+              <h3 className="of-subtitle">Your bill</h3>
+              <ul className="of-lines">
+                <li><span>Meals<small>{count(basket.meals, 'meal')}{isPlan ? ' in total' : ''}</small></span><b>{rupees(basket.mealsTotal)}</b></li>
                 {basket.extras.map((x) => (
                   <li key={x.id}><span>{x.name}{x.qty > 1 ? ` × ${x.qty}` : ''}</span><b>{rupees(x.total)}</b></li>
                 ))}
@@ -862,16 +757,18 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                   </span>
                   <b>{basket.deliveryFee ? rupees(basket.deliveryFee) : 'Free'}</b>
                 </li>
-                {basket.savings > 0 && <li className="of-line-save"><span>You save vs single meals</span><b>{rupees(basket.savings)}</b></li>}
+                {basket.savings > 0 && <li className="of-line-save"><span>You save with your plan</span><b>{rupees(basket.savings)}</b></li>}
                 <li className="of-line-total"><span>Total{PRICES_INCLUDE_GST ? <small>Inclusive of GST</small> : <small>No hidden or extra charges</small>}</span><b>{rupees(basket.total)}</b></li>
               </ul>
               {basket.problem && <p className="app-alert app-alert-error"><TriangleAlert size={16} aria-hidden="true" /> {basket.problem}</p>}
 
               <dl className="of-facts">
                 <div><dt>Where</dt><dd>{details.addressLine}{details.landmark && `, near ${details.landmark}`}</dd></div>
-                <div><dt>If we can’t reach you</dt><dd>{HANDOFFS.find((h) => h.id === details.handoff)?.label} <button type="button" className="app-linkbutton" onClick={() => go('details')}>Change</button></dd></div>
-                {details.allergies.length > 0 && <div><dt>Allergies</dt><dd className="of-allergy">{details.allergies.map((a) => ALLERGENS.find((x) => x.id === a)?.label).join(', ')}</dd></div>}
+                <div><dt>If we can’t reach you</dt><dd>{HANDOFFS.find((h) => h.id === details.handoff)?.label}</dd></div>
+                {(details.allergies.length > 0 || details.allergyOther) && <div><dt>Allergies</dt><dd className="of-allergy">{[...details.allergies.map((a) => ALLERGENS.find((x) => x.id === a)?.label), details.allergyOther].filter(Boolean).join(', ')}</dd></div>}
+                {details.deliveryNote && <div><dt>Order note</dt><dd>{details.deliveryNote}</dd></div>}
               </dl>
+              <button type="button" className="app-linkbutton" onClick={() => go('details')}>Edit address, allergies or order note</button>
 
               <ForgotSomething items={menuExtras} extras={extras} setExtras={setExtras} />
 
@@ -892,7 +789,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
               <ul className="of-trust">
                 <li><Lock size={16} aria-hidden="true" /> Secure payment by Razorpay. UPI, cards, netbanking.</li>
-                <li><CalendarDays size={16} aria-hidden="true" /> Skip or pause by 9 pm the day before. Credits are kept.</li>
+                {isPlan && <li><CalendarDays size={16} aria-hidden="true" /> Skip or pause by 9 pm the day before. Credits are kept.</li>}
                 <li><Leaf size={16} aria-hidden="true" /> Cooked fresh the same day. 100% vegetarian.</li>
               </ul>
             </section>
@@ -902,7 +799,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
           <div className="of-nav">
             {stepIndex > 0 && (
-              <button type="button" className="button button-outline" onClick={() => goStep(STEPS[stepIndex - 1].id)} disabled={busy}>
+              <button type="button" className="button button-outline" onClick={() => go(STEPS[stepIndex - 1].id)} disabled={busy}>
                 <ArrowLeft size={18} aria-hidden="true" /> Back
               </button>
             )}
@@ -913,7 +810,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
               {basket ? (
                 <>
                   <strong>{rupees(basket.total)}</strong>
-                  <small>{basket.meals === 1 ? '1 meal' : `${basket.meals} meals`}{basket.deliveryFee ? ' + delivery' : ' · free delivery'}</small>
+                  <small>{count(basket.meals, 'meal')}{loc.status !== 'ok' ? '' : basket.deliveryFee ? ' + delivery' : ' · free delivery'}</small>
                 </>
               ) : (
                 <small>{STEPS[stepIndex].label}: step {stepIndex + 1} of {STEPS.length}</small>
@@ -923,7 +820,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
               <button
                 type="button"
                 className="button of-cta"
-                disabled={busy || (step === 'location' && loc.status !== 'ok')}
+                disabled={busy || (step === 'plan' ? !pickedTerm : !items.length) || (step === 'location' && loc.status !== 'ok')}
                 onClick={() => (step === 'review' ? pay() : continueFrom(step))}
               >
                 {step === 'review' && <Lock size={16} aria-hidden="true" />}
@@ -938,28 +835,22 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
           <div className="of-summary-photo">
             <Image src={heroImage} alt="" fill sizes="320px" placeholder="blur" />
           </div>
-          <p className="of-summary-title">{basket ? 'Your basket' : menu ? MENUS[menu].name : 'Your dibba'}</p>
+          <p className="of-summary-title">Your basket</p>
           {basket ? (
             <ul className="of-summary-list">
-              {basket.lines.map((line, i) => (
-                <li key={i}>
-                  {line.menu === 'protein_bowl' ? <Soup size={14} aria-hidden="true" /> : <UtensilsCrossed size={14} aria-hidden="true" />}
-                  <span>
-                    {line.quote.bowl ? line.quote.bowl.name : MENUS[line.menu].name} · {line.quote.plan.boxes === 1 ? 'single' : line.quote.plan.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
-                    <br /><small>{MEALS[line.meal].label}, {friendlyDate(line.quote.schedule[0].date, next?.now)} · {slotLabel(line.meal, line.slot)}</small>
-                  </span>
+              {items.map((item) => (
+                <li key={itemKey(item)}>
+                  {item.menu === 'protein_bowl' ? <Soup size={14} aria-hidden="true" /> : <UtensilsCrossed size={14} aria-hidden="true" />}
+                  <span>{itemName(item)} × {item.quantity}</span>
                 </li>
               ))}
-              {basket.extras.length > 0 && <li><Plus size={14} aria-hidden="true" />{basket.extras.map((x) => x.name).join(', ')}</li>}
+              {basket.extras.map((x) => <li key={x.id}><Plus size={14} aria-hidden="true" /><span>{x.name} × {x.qty}</span></li>)}
+              <li><CalendarDays size={14} aria-hidden="true" /><span>{MEALS[meal].label}, {friendlyDate(firstDate, now)}{slot && ` · ${slotLabel(meal, slot)}`}</span></li>
+              {isPlan && <li><Repeat size={14} aria-hidden="true" /><span>{TERM_LABEL[term]} plan</span></li>}
               {loc.status === 'ok' && <li><Truck size={14} aria-hidden="true" />{basket.deliveryFee ? `${rupees(basket.deliveryFee)} delivery` : 'Free delivery'}</li>}
             </ul>
-          ) : plan ? (
-            <ul className="of-summary-list">
-              <li><UtensilsCrossed size={14} aria-hidden="true" />{plan.boxes === 1 ? 'Single meal' : plan.name}{quantity > 1 ? ` × ${quantity}` : ''}</li>
-              {meal && firstDate && <li><CalendarDays size={14} aria-hidden="true" />{MEALS[meal].label}, {friendlyDate(firstDate, next?.now)}{slot && ` · ${slotLabel(meal, slot)}`}</li>}
-            </ul>
           ) : (
-            <p className="app-muted">Pick a meal and plan to see your total.</p>
+            <p className="app-muted">Add meals to see your total.</p>
           )}
           {basket && <p className="of-summary-total"><span>Total</span><strong>{rupees(basket.total)}</strong></p>}
           {basket?.savings > 0 && <p className="of-save">You save {rupees(basket.savings)}</p>}
@@ -1025,26 +916,87 @@ function Waitlist({ point, address, defaults }) {
   )
 }
 
-function BowlChoice({ active, disabled, onClick, image, name, note, warning }) {
+// "+ Add" until the first one is in the basket, then − 2 +.
+function Quantity({ name, value, onChange, disabled, small }) {
+  if (!value) return <button type="button" className="of-item-add" disabled={disabled} aria-label={`Add ${name}`} onClick={() => onChange(1)}>+ Add</button>
   return (
-    <button type="button" className={`of-bowl ${active ? 'is-active' : ''} ${warning ? 'is-unsafe' : ''}`} aria-pressed={active} disabled={disabled} onClick={onClick}>
-      <span className="of-bowl-photo">
-        <Image src={image} alt="" fill sizes="(max-width: 700px) 45vw, 180px" placeholder="blur" />
-        {active && <span className="of-check"><Check size={16} aria-hidden="true" /></span>}
-      </span>
-      <strong>{name}</strong>
-      <small>{note}</small>
-      {warning && <small className="of-warn"><TriangleAlert size={12} aria-hidden="true" /> {warning}</small>}
-    </button>
+    <span className={`stepper of-item-qty ${small ? 'is-small' : ''}`}>
+      <button type="button" aria-label={`One fewer ${name}`} onClick={() => onChange(value - 1)}><Minus size={16} aria-hidden="true" /></button>
+      <output aria-live="polite">{value}</output>
+      <button type="button" aria-label={`One more ${name}`} disabled={disabled || value >= MAX_PER_ITEM} onClick={() => onChange(value + 1)}><Plus size={16} aria-hidden="true" /></button>
+    </span>
   )
 }
 
-function Stepper({ value, onChange, min = 1, max = 10, label = '' }) {
+function MenuItem({ item, image, name, note, nutrition, price, warning, quantity, setQuantity, wide }) {
   return (
-    <div className="stepper">
-      <button type="button" aria-label={`One fewer ${label}`} onClick={() => onChange(Math.max(min, value - 1))}><Minus size={16} /></button>
-      <output aria-live="polite">{value}</output>
-      <button type="button" aria-label={`One more ${label}`} onClick={() => onChange(Math.min(max, value + 1))}><Plus size={16} /></button>
+    <article className={`of-item ${wide ? 'is-wide' : 'is-bowl'} ${quantity ? 'is-active' : ''} ${warning ? 'is-unsafe' : ''}`}>
+      <span className="of-item-photo">
+        <Image src={image} alt="" fill sizes={wide ? '(max-width: 700px) 40vw, 260px' : '(max-width: 700px) 45vw, 220px'} placeholder="blur" />
+      </span>
+      <div className="of-item-body">
+        <strong>{name}</strong>
+        {note && <small>{note}</small>}
+        {nutrition && <small>{nutritionSummary(nutrition)}</small>}
+        {warning && <small className="of-warn"><TriangleAlert size={12} aria-hidden="true" /> {warning}</small>}
+        <span className="of-item-foot">
+          <b>{rupees(price)}</b>
+          <Quantity name={name} value={quantity} disabled={Boolean(warning)} onChange={(q) => setQuantity(item, q)} />
+        </span>
+      </div>
+    </article>
+  )
+}
+
+function PlanSchedule({ items, setOnce, weekdays, setWeekdays, lines }) {
+  const skipped = [...new Set(lines.flatMap((l) => l.quote.skippedForAllergy))].sort()
+  const longest = lines[0]?.quote
+  const dabbaSchedule = lines.find(({ menu }) => menu === 'north_indian')?.quote.schedule ?? []
+  return (
+    <div className="of-plan-offer">
+      <h3 className="of-subtitle">Your plan schedule</h3>
+      {items.length > 1 && (
+        <>
+          <h4 className="of-minor">Which meals should repeat?</h4>
+          <div className="of-chips">
+            {items.map((item) => {
+              const last = !item.once && items.filter((i) => !i.once).length === 1
+              return (
+                <label key={itemKey(item)} className={`of-chip ${item.once ? '' : 'is-active'}`}>
+                  <input type="checkbox" checked={!item.once} disabled={last} onChange={(e) => setOnce(item, !e.target.checked)} />
+                  {itemName(item)} × {item.quantity}
+                </label>
+              )
+            })}
+          </div>
+          <p className="app-hint">Anything you untick comes once, with the first delivery day you picked.</p>
+        </>
+      )}
+      <h4 className="of-minor">Deliver on</h4>
+      <div className="of-days" role="group" aria-label="Delivery days">
+        {ALL_WEEKDAYS.map((d) => {
+          const on = weekdays.includes(d)
+          return (
+            <button key={d} type="button" aria-pressed={on} className={on ? 'is-active' : ''} onClick={() => setWeekdays((w) => (on ? (w.length > 1 ? w.filter((x) => x !== d) : w) : [...w, d].sort()))}>
+              {DAY_SHORT[d]}
+            </button>
+          )
+        })}
+      </div>
+      {longest && longest.schedule.length > 0 && (
+        <p className="app-hint"><CalendarDays size={14} aria-hidden="true" /> {longest.schedule.length} days, {formatDate(longest.schedule[0].date)} to {formatDate(longest.endDate)}.</p>
+      )}
+      {dabbaSchedule.length > 0 && (
+        <details>
+          <summary>See your Everyday Dabba menu by date</summary>
+          <ul className="of-lines">
+            {dabbaSchedule.map(({ date, item }) => (
+              <li key={date}><span>{formatDate(date)}</span><strong>{item.replace('Everyday Dabba: ', '')}</strong></li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {skipped.length > 0 && <p className="app-hint">Skipped for your allergies (credit kept): {skipped.map((d) => formatDate(d)).join(', ')}.</p>}
     </div>
   )
 }
@@ -1161,7 +1113,7 @@ function DetailsForm({ details, setDetails }) {
         <label className="app-field"><span>Mobile number</span><input value={details.phone} onChange={set('phone')} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile" required /></label>
         <label className="app-field app-span-2"><span>Full address</span><textarea rows={2} value={details.addressLine} onChange={set('addressLine')} placeholder="Flat / house no., building, street, area" required /></label>
         <label className="app-field"><span>Landmark (optional)</span><input value={details.landmark} onChange={set('landmark')} placeholder="Near…" /></label>
-        <label className="app-field"><span>Note for our rider (optional)</span><input value={details.deliveryNote} onChange={set('deliveryNote')} placeholder="3rd floor, Tower B, ring twice" /></label>
+        <label className="app-field"><span>Order note (optional)</span><input value={details.deliveryNote} onChange={set('deliveryNote')} maxLength={200} placeholder="For the kitchen or delivery team" /></label>
       </div>
 
       <label className="of-check-line">
@@ -1212,7 +1164,7 @@ function DetailsForm({ details, setDetails }) {
             </label>
           ))}
         </div>
-        <label className="app-field"><span>Other (optional)</span><input value={details.allergyOther} onChange={set('allergyOther')} placeholder="Anything else the kitchen should know" /></label>
+        <label className="app-field"><span>Other allergy or ingredient to avoid (optional)</span><input value={details.allergyOther} onChange={set('allergyOther')} maxLength={120} placeholder="Tell the kitchen what to avoid" /></label>
         <p className="of-allergy-note">
           Our kitchen handles dairy, gluten and nuts. We take care to keep your meal safe, but we can’t guarantee zero traces.
           If your allergy is severe, please call us before ordering.

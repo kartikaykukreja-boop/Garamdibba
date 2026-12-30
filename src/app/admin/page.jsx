@@ -1,29 +1,26 @@
-import { Suspense } from 'react'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { requireRole } from '../../lib/auth.js'
 import { createAdminClient } from '../../lib/supabase/server.js'
-import { formatDate, formatDateTime, formatTime, isValidYmd, timeAgo, todayIST } from '../../lib/dates.js'
-import { DELIVERY_STATUS, ORDER_STATUS, paymentStatus, rupees } from '../../lib/status.js'
+import { addDays, formatDate, formatDateTime, formatTime, isValidYmd, todayIST } from '../../lib/dates.js'
+import { DELIVERY_STATUS, KITCHEN_NEXT_STATUS, ORDER_STATUS, rupees } from '../../lib/status.js'
 import { signedPhotoUrls } from '../../lib/orderData.js'
-import { ALLERGENS_VERIFIED } from '../../lib/catalog.js'
-import { HANDOFFS, MEALS, MEAL_ORDER, PREFERENCES, REPORT_REASONS, SLOT_CAPACITY, allergenTicket, slotLabel } from '../../lib/rules.js'
+import { ALLERGENS_VERIFIED, TEST_ITEM } from '../../lib/catalog.js'
+import { HANDOFFS, MEALS, MEAL_ORDER, PREFERENCES, REPORT_REASONS, allergenTicket, slotLabel } from '../../lib/rules.js'
 import StatusPill from '../../components/StatusPill.jsx'
-import AccountNav from '../../components/AccountNav.jsx'
 import Flash from '../../components/Flash.jsx'
 import Pagination from '../../components/Pagination.jsx'
-import SubmitButton from '../../components/SubmitButton.jsx'
 import { CardSkeleton } from '../../components/Skeleton.jsx'
+import SubmitButton from '../../components/SubmitButton.jsx'
 import { pageRange, pageRows } from '../../lib/paging.js'
-import { searchTerm } from '../../lib/validate.js'
+import { log } from '../../lib/log.js'
 import UserSearch from './UserSearch.jsx'
+import AdminTabPending from './AdminTabPending.jsx'
+import './kitchen.css'
 import {
   addClosedDate,
   adjustWallet,
-  assignRider,
-  bulkAssign,
-  bulkPreparing,
   cancelOrder,
-  markMissedAdmin,
   removeClosedDate,
   resolveReport,
   saveExtra,
@@ -35,27 +32,24 @@ import {
 export const metadata = { title: 'Kitchen admin | Garam Dibba', robots: { index: false } }
 
 const TABS = [
-  { id: 'deliveries', label: 'Deliveries' },
+  { id: 'deliveries', label: 'Kitchen schedule' },
   { id: 'orders', label: 'Orders' },
   { id: 'reports', label: 'Reports' },
   { id: 'catalog', label: 'Add-ons & dates' },
   { id: 'waitlist', label: 'Waitlist' },
   { id: 'companies', label: 'Companies' },
-  { id: 'users', label: 'Users & riders' },
+  { id: 'users', label: 'Team access' },
 ]
 
 const MESSAGES = {
   saved: 'Saved.',
-  assigned: 'Unassigned deliveries were given to the rider.',
-  preparing: 'All scheduled deliveries are now marked as being prepared.',
   cancelled: 'Order cancelled.',
   wallet: 'Company budget updated.',
-  makeup: 'Marked as missed. The customer keeps the credit and a make-up box is booked.',
   report_make_up: 'Report resolved: make-up box booked, credit restored.',
   report_refund: 'Report resolved: one box refunded (Razorpay refund due, or company budget credited).',
   report_rejected: 'Report closed. Share the rider’s photo and location with the customer.',
   closed: 'Closed date added. Customers can’t order for that day.',
-  rider: 'Pick a rider first.',
+  changed: 'This delivery changed since you opened the page. Check its current status and try again.',
   amount: 'Enter an amount like 5000 (add) or -500 (deduct).',
   balance: 'That would make the budget negative.',
   self: 'You can’t remove your own admin access.',
@@ -64,33 +58,21 @@ const MESSAGES = {
   generic: 'Something went wrong. Please try again.',
 }
 
-// One-tap next step for a delivery. The customer's order page follows along live:
-// Order received → Being prepared → On the way.
-const NEXT_STEP = {
-  scheduled: { status: 'preparing', label: 'Mark being prepared' },
-  preparing: { status: 'out_for_delivery', label: 'Mark out for delivery' },
-}
-
 const HANDOFF_SHORT = Object.fromEntries(HANDOFFS.map((h) => [h.id, h.short]))
 const PREF_LABEL = Object.fromEntries(PREFERENCES.map((p) => [p.id, p.label]))
 
 export default async function AdminPage({ searchParams }) {
-  const params = await searchParams
-  const { profile } = await requireRole(['admin'], '/admin')
+  const [params, { profile }] = await Promise.all([searchParams, requireRole(['admin'], '/admin')])
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab : 'deliveries'
   const date = isValidYmd(params.date) ? params.date : todayIST()
-  const meal = MEALS[params.meal] ? params.meal : 'all'
-  const query = searchTerm(params.q)
+  const meal = MEAL_ORDER.includes(params.meal) ? params.meal : 'all'
+  const q = typeof params.q === 'string' ? params.q.trim().slice(0, 80) : ''
   const admin = createAdminClient()
-  const [{ data: riders }, { count: openReports }] = await Promise.all([
-    admin.from('profiles').select('id, full_name, email, role').in('role', ['rider', 'admin']).order('full_name'),
-    admin.from('delivery_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-  ])
+  const section = TABS.find((entry) => entry.id === tab)
 
   return (
     <main className="app-page">
       <div className="shell">
-        <AccountNav profile={profile} active="/admin" />
         <Flash params={params} messages={MESSAGES} />
         {params.msg === 'cancelled' && Number(params.refund) > 0 && (
           <p className="app-alert">Refund due: {rupees(params.refund)}. Company orders were refunded to the budget automatically. For online payments, refund it from the Razorpay dashboard.</p>
@@ -99,27 +81,36 @@ export default async function AdminPage({ searchParams }) {
         <header className="app-head app-head-row">
           <div>
             <p className="eyebrow">Kitchen admin</p>
-            <h1 className="app-title">Hi {profile.full_name?.split(' ')[0] || 'there'}, here’s the kitchen</h1>
+            <h1 className="app-title">Kitchen orders</h1>
           </div>
-          <Link className="button button-small button-cream" href="/order?as=customer">Place an order</Link>
         </header>
         <nav className="app-segment app-tabs" aria-label="Admin sections">
-          {TABS.map((t) => (
-            <Link key={t.id} href={`/admin?tab=${t.id}`} className={tab === t.id ? 'is-active' : undefined} aria-current={tab === t.id ? 'page' : undefined}>
-              {t.label}{t.id === 'reports' && openReports > 0 && <b className="tab-badge">{openReports}</b>}
+          {TABS.slice(0, 2).map((t) => (
+            <Link key={t.id} href={`/admin?tab=${t.id}${isValidYmd(params.date) ? `&date=${date}&meal=${meal}` : ''}`} className={tab === t.id ? 'is-active' : undefined} aria-current={tab === t.id ? 'page' : undefined} scroll={false}>
+              {t.label}<AdminTabPending />
             </Link>
           ))}
         </nav>
+        <details className="kitchen-tools" open={TABS.slice(2).some((entry) => entry.id === tab)}>
+          <summary>More admin tools</summary>
+          <nav className="app-segment app-tabs" aria-label="More admin tools">
+            {TABS.slice(2).map((t) => (
+              <Link key={t.id} href={`/admin?tab=${t.id}`} className={tab === t.id ? 'is-active' : undefined} aria-current={tab === t.id ? 'page' : undefined} scroll={false}>
+                {t.label}<AdminTabPending />
+              </Link>
+            ))}
+          </nav>
+        </details>
 
         <div className="admin-body">
-          <Suspense key={`${tab}-${date}-${meal}-${params.page}-${params.unpaid}`} fallback={<CardSkeleton lines={8} />}>
-          {tab === 'deliveries' && <DeliveriesTab admin={admin} date={date} meal={meal} riders={riders ?? []} />}
-          {tab === 'orders' && <OrdersTab admin={admin} showUnpaid={params.unpaid === '1'} page={params.page} />}
-          {tab === 'reports' && <ReportsTab admin={admin} page={params.page} />}
-          {tab === 'catalog' && <CatalogTab admin={admin} />}
-          {tab === 'waitlist' && <WaitlistTab admin={admin} page={params.page} />}
-          {tab === 'companies' && <CompaniesTab admin={admin} />}
-          {tab === 'users' && <UsersTab admin={admin} query={query} riders={riders ?? []} myId={profile.id} page={params.page} />}
+          <Suspense key={JSON.stringify([tab, date, meal, params.pending, params.page])} fallback={<div className="admin-loading"><p className="sr-only" role="status">Loading {section.label.toLowerCase()}…</p><CardSkeleton lines={8} /></div>}>
+            {tab === 'deliveries' && <DeliveriesTab admin={admin} date={date} meal={meal} />}
+            {tab === 'orders' && <OrdersTab admin={admin} showPending={params.pending === '1'} page={params.page} />}
+            {tab === 'reports' && <ReportsTab admin={admin} page={params.page} />}
+            {tab === 'catalog' && <CatalogTab admin={admin} />}
+            {tab === 'waitlist' && <WaitlistTab admin={admin} page={params.page} />}
+            {tab === 'companies' && <CompaniesTab admin={admin} />}
+            {tab === 'users' && <UsersTab admin={admin} query={q} myId={profile.id} />}
           </Suspense>
         </div>
       </div>
@@ -127,249 +118,195 @@ export default async function AdminPage({ searchParams }) {
   )
 }
 
-const riderLabel = (r) => r.full_name || r.email
+const deliveryUrl = (date, meal = 'all') => `/admin?tab=deliveries&date=${date}&meal=${meal}`
+const prepStatuses = ['scheduled', 'preparing']
+const riderQuery = (admin) => admin.from('profiles').select('id, full_name, email, phone, role').in('role', ['rider', 'admin']).order('full_name')
 
-function RiderSelect({ riders, value, name = 'rider_id', label }) {
+function LoadError({ section, error }) {
+  log.error('admin_load_failed', { section, error })
+  return <p className="app-alert app-alert-error" role="alert">Couldn’t load {section}. Refresh this page to try again.</p>
+}
+
+
+function OrderNotes({ order }) {
+  const allergies = allergenTicket(order.allergies ?? [])
+  const preferences = order.preferences?.map((item) => PREF_LABEL[item] ?? item) ?? []
+  const notes = [...new Set([order.delivery_note, order.notes].filter(Boolean))]
+  if (!allergies.length && !order.allergy_other && !notes.length && !preferences.length) return null
   return (
-    <select name={name} defaultValue={value ?? ''} aria-label={label}>
-      <option value="">Unassigned</option>
-      {riders.map((r) => <option key={r.id} value={r.id}>{riderLabel(r)}</option>)}
-    </select>
+    <div className="kitchen-notes">
+      {(allergies.length > 0 || order.allergy_other) && (
+        <p className="ticket-allergy"><strong>Allergy:</strong> {[...allergies, order.allergy_other].filter(Boolean).join(' · ')}</p>
+      )}
+      {notes.map((note) => <p key={note}><strong>Customer note:</strong> {note}</p>)}
+      {preferences.length > 0 && <p><strong>Preferences:</strong> {preferences.join(', ')}</p>}
+    </div>
   )
 }
 
-async function DeliveriesTab({ admin, date, meal, riders }) {
-  const backTo = `/admin?tab=deliveries&date=${date}&meal=${meal}`
-  let query = admin
-    .from('deliveries')
-    .select('id, status, item_name, quantity, rider_id, meal, slot, kind, extras, proof_path, proof_distance_m, handoff_result, delivered_at, order:orders(id, order_number, customer_name, customer_phone, address_line, address_landmark, distance_km, delivery_note, delivery_contact, handoff, allergies, allergy_other, preferences, payment_method)')
+async function DeliveriesTab({ admin, date, meal }) {
+  const backTo = deliveryUrl(date, meal)
+  const today = todayIST()
+  let query = admin.from('deliveries')
+    .select('id, status, item_name, quantity, meal, slot, extras, order:orders!inner(id, order_number, plan_id, customer_name, customer_phone, address_line, address_landmark, notes, delivery_note, delivery_contact, handoff, allergies, allergy_other, preferences)')
     .eq('delivery_date', date)
-    .order('slot')
-  if (meal !== 'all') query = query.eq('meal', meal)
-  const { data } = await query
-  const deliveries = data ?? []
-  const cooking = deliveries.filter((d) => ['scheduled', 'preparing', 'out_for_delivery', 'delivered'].includes(d.status))
-  const photos = await signedPhotoUrls(admin, deliveries.map((d) => d.proof_path))
-
-  // Kitchen counts per meal and slot.
-  const bySlot = new Map()
-  for (const d of cooking) {
-    const key = `${d.meal}|${d.slot ?? ''}`
-    if (!bySlot.has(key)) bySlot.set(key, { meal: d.meal, slot: d.slot, drops: 0, items: new Map(), allergies: 0 })
-    const row = bySlot.get(key)
-    row.drops += 1
-    row.items.set(d.item_name, (row.items.get(d.item_name) ?? 0) + d.quantity)
-    if (d.order.allergies?.length) row.allergies += 1
+    .order('slot').order('id')
+  let upcoming = admin.from('deliveries')
+    .select('delivery_date, order:orders!inner(plan_id)')
+    .gte('delivery_date', date < today ? today : addDays(date, 1))
+    .in('status', prepStatuses)
+    .neq('order.plan_id', TEST_ITEM.slug)
+    .order('delivery_date')
+    .limit(1)
+  if (meal !== 'all') {
+    query = query.eq('meal', meal)
+    upcoming = upcoming.eq('meal', meal)
   }
-  const slotRows = [...bySlot.values()].sort((a, b) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal) || (a.slot ?? '').localeCompare(b.slot ?? ''))
-
-  const extrasToPack = new Map()
-  for (const d of cooking) for (const x of d.extras ?? []) extrasToPack.set(x.name, (extrasToPack.get(x.name) ?? 0) + x.qty)
-  const count = (s) => deliveries.filter((d) => d.status === s).length
-
-  const { data: liveRiders } = await admin
-    .from('rider_locations')
-    .select('rider_id, lat, lng, updated_at, rider:profiles(full_name, email)')
-    .gte('updated_at', new Date(Date.parse(`${todayIST()}T00:00:00+05:30`)).toISOString())
+  const [result, nextDate] = await Promise.all([query, upcoming.maybeSingle()])
+  if (result.error) return <LoadError section="the kitchen schedule" error={result.error} />
+  const deliveries = result.data.filter((d) => d.order.plan_id !== TEST_ITEM.slug)
+  const paymentTests = result.data.filter((d) => d.order.plan_id === TEST_ITEM.slug)
+  const count = (statuses) => deliveries.filter((d) => statuses.includes(d.status)).reduce((total, d) => total + d.quantity, 0)
+  const meals = meal === 'all' ? MEAL_ORDER : [meal]
 
   return (
     <>
-      <form className="app-inline-form admin-date" method="get">
-        <input type="hidden" name="tab" value="deliveries" />
-        <label className="app-field">
-          <span>Delivery date</span>
-          <input type="date" name="date" defaultValue={date} />
-        </label>
-        <label className="app-field">
-          <span>Meal</span>
-          <select name="meal" defaultValue={meal}>
-            <option value="all">Lunch and dinner</option>
-            {MEAL_ORDER.map((m) => <option key={m} value={m}>{MEALS[m].label}</option>)}
-          </select>
-        </label>
-        <SubmitButton className="button button-small button-cream">Show</SubmitButton>
-      </form>
-
-      <div className="stat-row">
-        <div className="stat-tile"><span>Boxes to cook</span><strong>{cooking.reduce((n, d) => n + d.quantity, 0)}</strong></div>
-        <div className="stat-tile"><span>Scheduled / preparing</span><strong>{count('scheduled')} / {count('preparing')}</strong></div>
-        <div className="stat-tile"><span>On the road</span><strong>{count('out_for_delivery')}</strong></div>
-        <div className="stat-tile"><span>Delivered</span><strong>{count('delivered')}</strong></div>
-      </div>
-
-      <div className="detail-grid">
-        <section className="app-card">
-          <h2 className="app-subtitle">Kitchen counts per slot · {formatDate(date)}</h2>
-          {slotRows.length ? (
-            <div className="slot-counts">
-              {slotRows.map((row) => (
-                <div key={`${row.meal}${row.slot}`} className="slot-count">
-                  <p>
-                    <strong>{MEALS[row.meal]?.label} · {slotLabel(row.meal, row.slot) || 'No slot'}</strong>
-                    <span className={row.drops >= SLOT_CAPACITY ? 'app-danger' : 'app-muted'}>{row.drops}/{SLOT_CAPACITY} drops</span>
-                  </p>
-                  <ul className="prep-list">
-                    {[...row.items].sort((a, b) => b[1] - a[1]).map(([item, qty]) => (
-                      <li key={item}><span>{item.replace('Everyday Dabba: ', 'Dabba: ')}</span><strong>{qty}</strong></li>
-                    ))}
-                  </ul>
-                  {row.allergies > 0 && <p className="ticket-allergy">{row.allergies} with allergies: check tickets below</p>}
-                </div>
-              ))}
-            </div>
-          ) : <p className="app-muted">Nothing to cook for this date.</p>}
-          {extrasToPack.size > 0 && (
-            <>
-              <h3 className="of-subtitle">Add-ons to pack</h3>
-              <ul className="prep-list">
-                {[...extrasToPack].map(([name, qty]) => <li key={name}><span>{name}</span><strong>{qty}</strong></li>)}
-              </ul>
-              <p className="app-hint">Drinks and chocolates go chilled in the bag, not in the hot dibba.</p>
-            </>
-          )}
-        </section>
-        <section className="app-card">
-          <h2 className="app-subtitle">Quick actions</h2>
-          <form action={bulkPreparing} className="app-form">
-            <input type="hidden" name="date" value={date} />
-            <input type="hidden" name="back" value={backTo} />
-            <SubmitButton className="button button-small">Mark all scheduled as “being prepared”</SubmitButton>
+      <section className="app-card kitchen-overview">
+        <h2 className="app-subtitle">{date === today ? 'Today’s deliveries' : formatDate(date)}</h2>
+        <nav className="kitchen-days" aria-label="Delivery date">
+          <Link className="button button-small button-cream" href={deliveryUrl(today, meal)} aria-current={date === today ? 'date' : undefined}>Today</Link>
+          <Link className="button button-small button-cream" href={deliveryUrl(addDays(today, 1), meal)} aria-current={date === addDays(today, 1) ? 'date' : undefined}>Tomorrow</Link>
+          {nextDate.data && <Link className="text-link" href={deliveryUrl(nextDate.data.delivery_date, meal)}>Next scheduled · {formatDate(nextDate.data.delivery_date)}</Link>}
+        </nav>
+        <details>
+          <summary>Choose another date or meal</summary>
+          <form className="app-inline-form admin-date" method="get">
+            <input type="hidden" name="tab" value="deliveries" />
+            <label className="app-field">
+              <span>Delivery date</span>
+              <input type="date" name="date" defaultValue={date} />
+            </label>
+            <label className="app-field">
+              <span>Meal</span>
+              <select name="meal" defaultValue={meal}>
+                <option value="all">Lunch and dinner</option>
+                {MEAL_ORDER.map((id) => <option key={id} value={id}>{MEALS[id].label}</option>)}
+              </select>
+            </label>
+            <SubmitButton className="button button-small">Show orders</SubmitButton>
           </form>
-          <form action={bulkAssign} className="app-inline-form">
-            <input type="hidden" name="date" value={date} />
-            <input type="hidden" name="back" value={backTo} />
-            <RiderSelect riders={riders} label="Rider for all unassigned deliveries" />
-            <SubmitButton className="button button-small">Assign all unassigned</SubmitButton>
-          </form>
-          {!riders.length && <p className="app-hint">No riders yet. Make someone a rider in “Users & riders”.</p>}
-          <h3 className="of-subtitle">Riders today</h3>
-          {liveRiders?.length ? (
-            <ul className="prep-list">
-              {liveRiders.map((r) => (
-                <li key={r.rider_id}>
-                  <span>{r.rider?.full_name || r.rider?.email} · last seen {formatTime(r.updated_at)}</span>
-                  <a href={`https://www.google.com/maps?q=${r.lat},${r.lng}`} target="_blank" rel="noreferrer">Map</a>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="app-muted">No rider has shared their location today.</p>}
-        </section>
-      </div>
-
-      <section className="app-card">
-        <h2 className="app-subtitle">Deliveries ({deliveries.length})</h2>
-        <div className="table-wrap">
-          <table className="app-table">
-            <thead>
-              <tr><th>Order</th><th>Slot</th><th>Customer</th><th>Address & handoff</th><th>Item & ticket</th><th>Status</th><th>Rider</th></tr>
-            </thead>
-            <tbody>
-              {deliveries.map((d) => {
-                const o = d.order
-                return (
-                  <tr key={d.id} className={['cancelled', 'skipped', 'paused', 'missed'].includes(d.status) ? 'is-muted' : undefined}>
-                    <td><Link href={`/orders/${o.id}`}>#{o.order_number}</Link>{o.payment_method === 'company' && <small className="app-muted"> · company</small>}{d.kind !== 'regular' && <><br /><em className="kind-tag">{d.kind === 'makeup' ? 'Make-up' : 'Carried'}</em></>}</td>
-                    <td>{MEALS[d.meal]?.label}<br /><small>{slotLabel(d.meal, d.slot)}</small></td>
-                    <td>{o.customer_name}<br /><a href={`tel:+91${o.customer_phone}`}>{o.customer_phone}</a>{o.delivery_contact && <><br /><small className="app-muted">Contact {o.delivery_contact}</small></>}</td>
-                    <td className="cell-wide">
-                      {o.address_line}{o.address_landmark && <> · near {o.address_landmark}</>}
-                      <br /><small className="app-muted">{o.distance_km} km{o.handoff && ` · ${HANDOFF_SHORT[o.handoff]}`}{o.delivery_note && ` · ${o.delivery_note}`}</small>
-                    </td>
-                    <td>
-                      {d.item_name.replace('Everyday Dabba: ', 'Dabba: ')}{d.quantity > 1 && <strong> × {d.quantity}</strong>}
-                      {o.allergies?.length > 0 && <div className="ticket-allergy">{allergenTicket(o.allergies).join(' · ')}</div>}
-                      {o.allergy_other && <div className="ticket-allergy">{o.allergy_other}</div>}
-                      {o.preferences?.length > 0 && <div><small>{o.preferences.map((p) => PREF_LABEL[p] ?? p).join(', ')}</small></div>}
-                      {d.extras?.length > 0 && <div><small className="app-muted">+ {d.extras.map((x) => `${x.name}${x.qty > 1 ? ` × ${x.qty}` : ''}`).join(', ')}</small></div>}
-                    </td>
-                    <td>
-                      {NEXT_STEP[d.status] && (
-                        <form action={setDeliveryStatus} className="app-row-form">
-                          <input type="hidden" name="delivery_id" value={d.id} />
-                          <input type="hidden" name="back" value={backTo} />
-                          <input type="hidden" name="status" value={NEXT_STEP[d.status].status} />
-                          <SubmitButton className="button button-small">{NEXT_STEP[d.status].label}</SubmitButton>
-                        </form>
-                      )}
-                      <form action={setDeliveryStatus} className="app-row-form">
-                        <input type="hidden" name="delivery_id" value={d.id} />
-                        <input type="hidden" name="back" value={backTo} />
-                        <select name="status" defaultValue={d.status} aria-label={`Status for order ${o.order_number}`}>
-                          {Object.entries(DELIVERY_STATUS).map(([value, { label }]) => <option key={value} value={value} disabled={['skipped', 'missed'].includes(value)}>{label}</option>)}
-                        </select>
-                        <SubmitButton className="app-linkbutton">Save</SubmitButton>
-                      </form>
-                      {d.delivered_at && (
-                        <small className="app-muted">
-                          {formatTime(d.delivered_at)}{d.handoff_result && ` · ${d.handoff_result}`}{d.proof_distance_m != null && ` · ${d.proof_distance_m} m from pin`}
-                          {photos[d.proof_path] && <> · <a href={photos[d.proof_path]} target="_blank" rel="noreferrer">photo</a></>}
-                        </small>
-                      )}
-                      {['scheduled', 'preparing', 'out_for_delivery'].includes(d.status) && (
-                        <form action={markMissedAdmin}>
-                          <input type="hidden" name="delivery_id" value={d.id} />
-                          <input type="hidden" name="back" value={backTo} />
-                          <SubmitButton className="app-linkbutton app-danger">Missed → make-up</SubmitButton>
-                        </form>
-                      )}
-                    </td>
-                    <td>
-                      <form action={assignRider} className="app-row-form">
-                        <input type="hidden" name="delivery_id" value={d.id} />
-                        <input type="hidden" name="back" value={backTo} />
-                        <RiderSelect riders={riders} value={d.rider_id} label={`Rider for order ${o.order_number}`} />
-                        <SubmitButton className="app-linkbutton">Save</SubmitButton>
-                      </form>
-                    </td>
-                  </tr>
-                )
-              })}
-              {!deliveries.length && <tr><td colSpan={7} className="app-muted">No deliveries on this date.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        </details>
+        {nextDate.error && <LoadError section="the next delivery date" error={nextDate.error} />}
       </section>
+
+      <div className="stat-row kitchen-counts" aria-label="Box counts">
+        <div className="stat-tile"><span>To cook</span><strong>{count(['scheduled'])}</strong></div>
+        <div className="stat-tile"><span>Cooking</span><strong>{count(['preparing'])}</strong></div>
+        <div className="stat-tile"><span>Sent out</span><strong>{count(['out_for_delivery'])}</strong></div>
+        <div className="stat-tile"><span>Delivered</span><strong>{count(['delivered'])}</strong></div>
+      </div>
+
+      {meals.map((id) => {
+        const rows = deliveries.filter((d) => d.meal === id)
+        return (
+          <section key={id} className="kitchen-meal" aria-label={MEALS[id].label}>
+            <h2 className="app-subtitle">{MEALS[id].label}</h2>
+            {rows.length ? (
+              <ul className="kitchen-tickets">
+                {rows.map((d) => {
+                  const o = d.order
+                  const next = KITCHEN_NEXT_STATUS[d.status]
+                  return (
+                    <li className="app-card kitchen-ticket" key={d.id}>
+                      <div className="kitchen-ticket-head">
+                        <Link href={`/orders/${o.id}`}>Order #{o.order_number}</Link>
+                        <StatusPill status={d.status} map={DELIVERY_STATUS} />
+                      </div>
+                      <p className="kitchen-dish"><strong>{d.quantity} × {d.item_name}</strong></p>
+                      <p className="app-muted">{o.customer_name} · {slotLabel(d.meal, d.slot) || 'No delivery time set'}</p>
+                      <OrderNotes order={o} />
+                      {!!d.extras?.length && <p><strong>Pack with it:</strong> {d.extras.map((item) => `${item.qty} × ${item.name}`).join(', ')}</p>}
+                      {next && (
+                        <form action={setDeliveryStatus}>
+                          <input type="hidden" name="delivery_id" value={d.id} />
+                          <input type="hidden" name="expected_status" value={d.status} />
+                          <input type="hidden" name="status" value={next.value} />
+                          <input type="hidden" name="back" value={backTo} />
+                          <SubmitButton className="button">{next.label}</SubmitButton>
+                        </form>
+                      )}
+                      <details>
+                        <summary>Address and phone</summary>
+                        <p>{o.address_line}{o.address_landmark && ` · near ${o.address_landmark}`}</p>
+                        {o.customer_phone && <a href={`tel:+91${o.customer_phone}`}>{o.customer_phone}</a>}
+                        {o.delivery_contact && <p>Delivery contact: {o.delivery_contact}</p>}
+                        {o.handoff && <p>{HANDOFF_SHORT[o.handoff]}</p>}
+                      </details>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : <p className="app-card app-muted">No {MEALS[id].label.toLowerCase()} deliveries for this date.</p>}
+          </section>
+        )
+      })}
+      {paymentTests.length > 0 && (
+        <details className="app-card">
+          <summary>Payment tests ({paymentTests.length})</summary>
+          <p className="app-muted">These orders do not need cooking or delivery.</p>
+          <ul className="prep-list">
+            {paymentTests.map(({ id, order }) => <li key={id}><Link href={`/orders/${order.id}`}>#{order.order_number} · Payment test</Link></li>)}
+          </ul>
+        </details>
+      )}
     </>
   )
 }
 
 const ORDERS_PER_PAGE = 25
 
-async function OrdersTab({ admin, showUnpaid, page: pageParam }) {
+async function OrdersTab({ admin, showPending, page: pageParam }) {
   const { page, from, to } = pageRange(pageParam, ORDERS_PER_PAGE)
+  const pageHref = (n) => `/admin?tab=orders${showPending ? '&pending=1' : ''}&page=${n}`
   let query = admin
     .from('orders')
-    .select('id, order_number, customer_name, customer_phone, plan_name, quantity, total, delivery_fee, extras_total, meal, slot, payment_method, status, created_at, paid_at, refund_due, razorpay_payment_id, company:companies(name)')
-  if (!showUnpaid) query = query.neq('status', 'pending_payment')
-  const { data } = await query.order('created_at', { ascending: false }).order('id').range(from, to)
+    .select('id, order_number, customer_name, customer_phone, plan_id, plan_name, quantity, total, delivery_fee, extras_total, meal, slot, payment_method, status, created_at, paid_at, start_date, refund_due, razorpay_payment_id, notes, delivery_note, allergies, allergy_other, preferences, company:companies(name), deliveries(delivery_date)')
+    .order('delivery_date', { referencedTable: 'deliveries' })
+    .limit(1, { referencedTable: 'deliveries' })
+  if (!showPending) query = query.neq('status', 'pending_payment')
+  const { data, error } = await query.order('created_at', { ascending: false }).order('id').range(from, to)
+  if (error) return <LoadError section="orders" error={error} />
   const { rows: orders, hasMore } = pageRows(data, ORDERS_PER_PAGE)
-  const pageHref = (n) => `/admin?tab=orders${showUnpaid ? '&unpaid=1' : ''}&page=${n}`
 
   return (
     <section className="app-card">
       <h2 className="app-subtitle">Latest orders</h2>
-      <nav className="app-segment" aria-label="Which orders to show">
-        <Link href="/admin?tab=orders" className={!showUnpaid ? 'is-active' : undefined} aria-current={!showUnpaid ? 'page' : undefined}>Paid only</Link>
-        <Link href="/admin?tab=orders&unpaid=1" className={showUnpaid ? 'is-active' : undefined} aria-current={showUnpaid ? 'page' : undefined}>Include unpaid</Link>
+      <nav className="app-segment" aria-label="Order status filter">
+        <Link href="/admin?tab=orders" className={!showPending ? 'is-active' : undefined} aria-current={!showPending ? 'page' : undefined}>Confirmed &amp; closed</Link>
+        <Link href="/admin?tab=orders&pending=1" className={showPending ? 'is-active' : undefined} aria-current={showPending ? 'page' : undefined}>Include pending payments</Link>
       </nav>
+      {showPending && <p className="app-hint">Pending payments haven’t been confirmed by the site and don’t appear in the kitchen schedule.</p>}
       <div className="table-wrap">
         <table className="app-table">
           <thead>
-            <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Plan</th><th className="num">Total</th><th>Payment</th><th>Paid via</th><th>Status</th><th /></tr>
+            <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Plan</th><th>Delivery schedule</th><th className="num">Total</th><th>Payment</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {orders.map((o) => (
-              <tr key={o.id} className={o.status === 'pending_payment' ? 'is-muted' : undefined}>
+            {orders?.map((o) => (
+              <tr key={o.id}>
                 <td><Link href={`/orders/${o.id}`}>#{o.order_number}</Link></td>
-                <td><strong>{timeAgo(o.created_at)}</strong><br /><small className="app-muted">{formatDateTime(o.created_at)}</small></td>
-                <td>{o.customer_name}<br /><small className="app-muted">{o.customer_phone}</small></td>
+                <td>{formatDateTime(o.created_at)}</td>
+                <td className="cell-wide">{o.customer_name}<br /><small className="app-muted">{o.customer_phone}</small><OrderNotes order={o} /></td>
                 <td>{o.plan_name}{o.quantity > 1 && ` × ${o.quantity}`}<br /><small className="app-muted">{MEALS[o.meal]?.label}, {slotLabel(o.meal, o.slot)}</small></td>
-                <td className="num">{rupees(o.total)}{(o.delivery_fee > 0 || o.extras_total > 0) && <><br /><small className="app-muted">{o.delivery_fee > 0 && `fee ${rupees(o.delivery_fee)}`}{o.delivery_fee > 0 && o.extras_total > 0 && ' · '}{o.extras_total > 0 && `add-ons ${rupees(o.extras_total)}`}</small></>}</td>
                 <td>
-                  <StatusPill status="payment" map={{ payment: paymentStatus(o) }} />
-                  {o.paid_at && <><br /><small className="app-muted">paid {formatDateTime(o.paid_at)}</small></>}
+                  {o.plan_id === TEST_ITEM.slug
+                    ? <>{o.deliveries?.[0] ? <Link href={deliveryUrl(o.deliveries[0].delivery_date, o.meal)}>Payment test</Link> : 'Payment test'}<br /><small className="app-muted">No food delivery</small></>
+                    : o.deliveries?.[0] ? <Link href={deliveryUrl(o.deliveries[0].delivery_date, o.meal)}>{formatDate(o.deliveries[0].delivery_date)}</Link>
+                    : o.status === 'confirmed' ? <strong className="app-danger">Confirmed but no delivery rows</strong>
+                    : o.status === 'pending_payment' ? <small className="app-muted">Requested {formatDate(o.start_date)}</small> : '—'}
                 </td>
-                <td>{o.payment_method === 'company' ? o.company?.name ?? 'Company' : <>Online<br /><small className="app-muted">{o.razorpay_payment_id ?? '—'}</small></>}</td>
+                <td className="num">{rupees(o.total)}{(o.delivery_fee > 0 || o.extras_total > 0) && <><br /><small className="app-muted">{o.delivery_fee > 0 && `fee ${rupees(o.delivery_fee)}`}{o.delivery_fee > 0 && o.extras_total > 0 && ' · '}{o.extras_total > 0 && `add-ons ${rupees(o.extras_total)}`}</small></>}</td>
+                <td>{o.payment_method === 'company' ? o.company?.name ?? 'Company' : o.paid_at || o.razorpay_payment_id ? <>Paid online<br /><small className="app-muted">{o.razorpay_payment_id}</small></> : 'No payment confirmed'}</td>
                 <td>
                   <StatusPill status={o.status} map={ORDER_STATUS} />
                   {o.refund_due && <><br /><small className="app-danger">Refund {rupees(o.refund_due)} on Razorpay</small></>}
@@ -379,18 +316,20 @@ async function OrdersTab({ admin, showUnpaid, page: pageParam }) {
                     <form action={cancelOrder}>
                       <input type="hidden" name="order_id" value={o.id} />
                       <input type="hidden" name="back" value={pageHref(page)} />
-                      <SubmitButton className="app-linkbutton app-danger">Cancel remaining</SubmitButton>
+                      <details>
+                        <summary>Manage</summary>
+                        <SubmitButton className="app-linkbutton app-danger">Cancel remaining</SubmitButton>
+                      </details>
                     </form>
                   )}
                 </td>
               </tr>
             ))}
-            {!orders.length && <tr><td colSpan={9} className="app-muted">{page > 1 ? 'No older orders.' : 'No orders yet. New orders appear here once they’re paid.'}</td></tr>}
+            {!orders.length && <tr><td colSpan={9} className="app-muted">{page > 1 ? 'No older orders.' : 'No orders match this filter.'}</td></tr>}
           </tbody>
         </table>
       </div>
       <Pagination page={page} hasMore={hasMore} href={pageHref} label="Order pages" />
-      {showUnpaid && <p className="app-hint">Unpaid orders are checkouts where the customer opened Razorpay but didn’t finish paying. Nothing is cooked for them.</p>}
       <p className="app-hint">Cancelling refunds unused credits minus the plan discount (used meals are re-priced at the single-meal price), plus unused delivery fees and add-ons.</p>
     </section>
   )
@@ -400,6 +339,7 @@ const REPORTS_PER_PAGE = 15
 
 async function ReportsTab({ admin, page: pageParam }) {
   const { page, from, to } = pageRange(pageParam, REPORTS_PER_PAGE)
+  const pageHref = (n) => `/admin?tab=reports&page=${n}`
   const reportsQuery = admin
     .from('delivery_reports')
     .select('id, reason, note, photo_path, status, resolution_note, created_at, resolved_at, user_id, rider_id, delivery:deliveries(id, delivery_date, meal, slot, item_name, delivered_at, handoff_result, proof_path, proof_distance_m), order:orders(id, order_number, customer_name, customer_phone, address_line, boxes), rider:profiles!delivery_reports_rider_id_fkey(full_name, email)')
@@ -412,18 +352,19 @@ async function ReportsTab({ admin, page: pageParam }) {
     .select('rider_id, order:orders(address_line), rider:profiles!delivery_reports_rider_id_fkey(full_name, email)')
     .order('created_at', { ascending: false })
     .limit(60)
-  const [{ data }, { data: recent }] = await Promise.all([reportsQuery, recentQuery])
+  const [{ data, error }, recent] = await Promise.all([reportsQuery, recentQuery])
+  if (error || recent.error) return <LoadError section="reports" error={error ?? recent.error} />
   const { rows: list, hasMore } = pageRows(data, REPORTS_PER_PAGE)
-  const pageHref = (n) => `/admin?tab=reports&page=${n}`
   const photos = await signedPhotoUrls(admin, list.flatMap((r) => [r.photo_path, r.delivery?.proof_path]))
   const reasonLabel = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label]))
 
   // Repeated reports from one address or against one rider, for review.
   const byAddress = new Map()
   const byRider = new Map()
-  for (const r of recent ?? []) {
-    byAddress.set(r.order?.address_line, (byAddress.get(r.order?.address_line) ?? 0) + 1)
-    if (r.rider_id) byRider.set(r.rider?.full_name || r.rider?.email, (byRider.get(r.rider?.full_name || r.rider?.email) ?? 0) + 1)
+  for (const r of recent.data ?? []) {
+    if (r.order?.address_line) byAddress.set(r.order.address_line, (byAddress.get(r.order.address_line) ?? 0) + 1)
+    const rider = r.rider?.full_name || r.rider?.email
+    if (rider) byRider.set(rider, (byRider.get(rider) ?? 0) + 1)
   }
   const repeats = [...byAddress, ...byRider].filter(([, n]) => n > 1)
 
@@ -476,10 +417,11 @@ async function ReportsTab({ admin, page: pageParam }) {
 }
 
 async function CatalogTab({ admin }) {
-  const [{ data: extras }, { data: closed }] = await Promise.all([
+  const [{ data: extras, error: extrasError }, { data: closed, error: closedError }] = await Promise.all([
     admin.from('extras').select('*').order('sort'),
     admin.from('closed_dates').select('*').gte('date', todayIST()).order('date'),
   ])
+  if (extrasError || closedError) return <LoadError section="add-ons and closed dates" error={extrasError ?? closedError} />
   return (
     <div className="detail-grid">
       <section className="app-card">
@@ -543,10 +485,11 @@ const WAITLIST_PER_PAGE = 50
 
 async function WaitlistTab({ admin, page: pageParam }) {
   const { page, from, to } = pageRange(pageParam, WAITLIST_PER_PAGE)
-  const [{ data }, { count }] = await Promise.all([
-    admin.from('waitlist').select('*').order('created_at', { ascending: false }).order('id').range(from, to),
+  const [{ data, error }, { count }] = await Promise.all([
+    admin.from('waitlist').select('id, created_at, name, phone, road_km, address, lat, lng').order('created_at', { ascending: false }).order('id').range(from, to),
     admin.from('waitlist').select('id', { count: 'exact', head: true }),
   ])
+  if (error) return <LoadError section="the waitlist" error={error} />
   const { rows, hasMore } = pageRows(data, WAITLIST_PER_PAGE)
   return (
     <section className="app-card">
@@ -556,7 +499,7 @@ async function WaitlistTab({ admin, page: pageParam }) {
         <table className="app-table">
           <thead><tr><th>When</th><th>Name</th><th>Phone</th><th>Distance</th><th>Area</th></tr></thead>
           <tbody>
-            {rows.map((w) => (
+            {rows?.map((w) => (
               <tr key={w.id}>
                 <td>{formatDateTime(w.created_at)}</td>
                 <td>{w.name}</td>
@@ -565,7 +508,7 @@ async function WaitlistTab({ admin, page: pageParam }) {
                 <td className="cell-wide">{w.address || '—'} · <a href={`https://www.google.com/maps?q=${w.lat},${w.lng}`} target="_blank" rel="noreferrer">map</a></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="app-muted">{page > 1 ? 'No older entries.' : 'Nobody on the waitlist yet.'}</td></tr>}
+            {!rows?.length && <tr><td colSpan={5} className="app-muted">{page > 1 ? 'No older entries.' : 'Nobody on the waitlist yet.'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -575,10 +518,11 @@ async function WaitlistTab({ admin, page: pageParam }) {
 }
 
 async function CompaniesTab({ admin }) {
-  const { data: companies } = await admin
+  const { data: companies, error } = await admin
     .from('companies')
     .select('id, name, join_code, wallet_balance, monthly_limit, employee_monthly_limit, active, created_at, members:profiles(count)')
     .order('created_at', { ascending: false })
+  if (error) return <LoadError section="company accounts" error={error} />
 
   return (
     <section className="app-card">
@@ -623,21 +567,29 @@ async function CompaniesTab({ admin }) {
   )
 }
 
-const USERS_PER_PAGE = 25
-
-// `q` has already been through searchTerm(), so it's safe inside the or() filter.
-async function UsersTab({ admin, query: q, riders, myId, page: pageParam }) {
-  const { page, from, to } = pageRange(pageParam, USERS_PER_PAGE)
-  const { data: found } = q
-    ? await admin.from('profiles').select('id, email, full_name, phone, role').or(`email.ilike.%${q}%,full_name.ilike.%${q}%,phone.ilike.%${q}%`).order('created_at', { ascending: false }).order('id').range(from, to)
-    : { data: [] }
-  const { rows: matches, hasMore } = pageRows(found, USERS_PER_PAGE)
-  const rows = q ? matches : riders
+async function UsersTab({ admin, query: q, myId }) {
+  let rows
+  if (q) {
+    // One search per column: the typed text is only ever a value, never part of the filter.
+    const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+    const results = await Promise.all(
+      ['email', 'full_name', 'phone'].map((column) =>
+        admin.from('profiles').select('id, email, full_name, phone, role').ilike(column, pattern).limit(25),
+      ),
+    )
+    const failure = results.find((result) => result.error)
+    if (failure) return <LoadError section="user search" error={failure.error} />
+    rows = [...new Map(results.flatMap((r) => r.data ?? []).map((p) => [p.id, p])).values()].slice(0, 25)
+  } else {
+    const { data, error } = await riderQuery(admin)
+    if (error) return <LoadError section="staff accounts" error={error} />
+    rows = data
+  }
 
   return (
     <section className="app-card">
       <h2 className="app-subtitle">Users & riders</h2>
-      <p className="app-muted">To add a rider: ask them to sign in once on this website, then search their email here and set the role to Rider. Admin emails in ADMIN_EMAILS become admins automatically when they sign in.</p>
+      <p className="app-muted">To add a rider: ask them to sign in once on this website, then search their email here and set the role to Rider. Everyone who signs in with an @garamdibba.com email becomes an admin automatically.</p>
       <UserSearch initial={q} />
       <div className="table-wrap">
         <table className="app-table">
@@ -651,7 +603,7 @@ async function UsersTab({ admin, query: q, riders, myId, page: pageParam }) {
                 <td>
                   <form action={setUserRole} className="app-row-form">
                     <input type="hidden" name="user_id" value={u.id} />
-                    <input type="hidden" name="back" value={`/admin?tab=users&q=${encodeURIComponent(q)}&page=${page}`} />
+                    <input type="hidden" name="back" value={`/admin?tab=users&q=${encodeURIComponent(q)}`} />
                     <select name="role" defaultValue={u.role} aria-label={`Role for ${u.email}`} disabled={u.id === myId}>
                       <option value="customer">Customer</option>
                       <option value="rider">Rider</option>
@@ -666,7 +618,6 @@ async function UsersTab({ admin, query: q, riders, myId, page: pageParam }) {
           </tbody>
         </table>
       </div>
-      {q && <Pagination page={page} hasMore={hasMore} href={(n) => `/admin?tab=users&q=${encodeURIComponent(q)}&page=${n}`} label="User pages" />}
     </section>
   )
 }

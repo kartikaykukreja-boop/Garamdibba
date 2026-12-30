@@ -89,7 +89,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const skippable = deliveries.some((d) => d.status === 'scheduled' && canSkip(d.delivery_date))
   const paused = deliveries.some((d) => d.status === 'paused')
   const openReports = new Set((reports ?? []).filter((r) => r.status === 'open').map((r) => r.delivery_id))
-  const firstDish = dishFor(order.menu, order.start_date, order.bowl_choice)
+  const firstDish = dishFor(order.menu, order.start_date, order.bowl_choice, order.meal)
   const meal = MEALS[order.meal] ?? MEALS.lunch
   const extras = Array.isArray(order.extras) ? order.extras : []
 

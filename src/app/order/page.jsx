@@ -2,8 +2,9 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getSession } from '../../lib/auth.js'
 import { createAdminClient, supabaseConfigured } from '../../lib/supabase/server.js'
-import { DELIVERY_RADIUS_KM, KITCHEN } from '../../lib/config.js'
-import { MENUS } from '../../lib/catalog.js'
+import { DELIVERY_RADIUS_KM, KITCHEN, testItemEnabled } from '../../lib/config.js'
+import { MENUS, findPlan } from '../../lib/catalog.js'
+import { SINGLE } from '../../lib/basket.js'
 import { closedDatesForDisplay, extrasForDisplay } from '../../lib/orderData.js'
 import { addDays, todayIST } from '../../lib/dates.js'
 import { MAX_DELIVERY_KM } from '../../lib/rules.js'
@@ -17,13 +18,14 @@ const UUID = /^[0-9a-f-]{36}$/i
 // Site buttons link here as /order?plan=<plan id> or /order?bowl=<bowl slug>.
 // "Order again" links use /order?again=<order id> (same meal tomorrow, or renew a plan).
 function initialFromParams({ plan, bowl, menu }) {
-  const fromPlan = Object.values(MENUS).find((m) => m.plans.some((p) => p.id === plan))
+  const fromPlan = Object.values(MENUS).find((m) => findPlan(m.id, plan))
   const bowlSlug = bowls.some((b) => b.slug === bowl) ? bowl : ''
   const menuId = fromPlan?.id ?? (MENUS[menu] ? menu : bowlSlug ? 'protein_bowl' : null)
+  // A plan or bowl link starts with that meal already in the basket; ?menu= just opens the menu.
   return {
-    menu: menuId,
-    planId: fromPlan ? plan : null,
-    bowlSlug: menuId === 'protein_bowl' ? bowlSlug : '',
+    items: fromPlan || bowlSlug ? [{ menu: menuId, bowlSlug: menuId === 'protein_bowl' ? bowlSlug : '', quantity: 1 }] : [],
+    term: fromPlan ? findPlan(menuId, plan).term : bowlSlug ? SINGLE : null,
+    meal: fromPlan?.id === 'north_indian' ? findPlan(menuId, plan).meal : null,
     fromLink: Boolean(fromPlan || bowlSlug || MENUS[menu]),
   }
 }
@@ -44,23 +46,40 @@ export default async function OrderPage({ searchParams }) {
   const staffHome = { admin: '/admin', rider: '/rider' }[session?.profile.role]
   if (staffHome && params.as !== 'customer' && !initial.fromLink && !params.again) redirect(staffHome)
 
-  // One-tap reorder: same menu, bowl, meal and slot. Single meals repeat tomorrow; plans renew
+  // One-tap reorder: the same basket (every meal bought together), meal and slot. Single meals repeat tomorrow; plans renew
   // from the day after the last box.
   if (session && UUID.test(params.again ?? '')) {
     const { data: prev } = await admin
       .from('orders')
-      .select('id, user_id, menu, plan_id, bowl_choice, quantity, meal, slot, weekdays, deliveries(delivery_date)')
+      .select('id, user_id, checkout_id, menu, plan_id, bowl_choice, quantity, meal, slot, weekdays, deliveries(delivery_date)')
       .eq('id', params.again)
       .maybeSingle()
     if (prev && prev.user_id === session.user.id) {
       const last = prev.deliveries.map((d) => d.delivery_date).sort().at(-1)
       const crossSell = MENUS[params.menu] && params.menu !== prev.menu
       const menu = crossSell ? params.menu : prev.menu
+      const { data: together } =
+        prev.checkout_id && !crossSell
+          ? await admin
+              .from('orders')
+              .select('menu, plan_id, bowl_choice, quantity, order_number')
+              .eq('checkout_id', prev.checkout_id)
+              .eq('user_id', session.user.id)
+              .eq('meal', prev.meal)
+              .eq('slot', prev.slot)
+              .order('order_number')
+          : { data: null }
+      const term = crossSell ? SINGLE : findPlan(prev.menu, prev.plan_id)?.term ?? SINGLE
       Object.assign(initial, {
-        menu,
-        planId: crossSell ? MENUS[menu].plans[0].id : prev.plan_id,
-        bowlSlug: crossSell ? '' : prev.bowl_choice ?? '',
-        quantity: prev.quantity,
+        items: crossSell
+          ? [{ menu, bowlSlug: '', quantity: prev.quantity }]
+          : (together?.length ? together : [prev]).map((o) => ({
+              menu: o.menu,
+              bowlSlug: o.bowl_choice ?? '',
+              quantity: o.quantity,
+              once: term !== SINGLE && findPlan(o.menu, o.plan_id)?.term === SINGLE,
+            })),
+        term,
         meal: prev.meal ?? 'lunch',
         slot: prev.slot,
         weekdays: prev.weekdays,
@@ -105,6 +124,7 @@ export default async function OrderPage({ searchParams }) {
           extrasCatalog={extras}
           saved={saved}
           initial={initial}
+          testItem={testItemEnabled()}
         />
       </div>
     </main>

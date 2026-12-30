@@ -6,10 +6,10 @@ import { getBrowserClient } from '../../lib/supabase/browser.js'
 import { safeNextPath } from '../../lib/safeRedirect.js'
 
 // onSignedIn: when given (e.g. inside the order flow), stay on the page instead of redirecting.
-export default function LoginForm({ next: nextRaw, onSignedIn }) {
+export default function LoginForm({ next: nextRaw, onSignedIn, initialEmail = '' }) {
   const next = safeNextPath(nextRaw, '/order')
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [code, setCode] = useState('')
   const [step, setStep] = useState('email')
   const [busy, setBusy] = useState(false)
@@ -24,7 +24,7 @@ export default function LoginForm({ next: nextRaw, onSignedIn }) {
       options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     })
     setBusy(false)
-    if (sendError) setError(sendError.message)
+    if (sendError) setError(sendError.status === 429 ? 'Too many tries. Please wait a few minutes, then ask for a new code.' : 'We couldn’t send the code. Check the email address and try again.')
     else setStep('code')
   }
 
@@ -58,7 +58,7 @@ export default function LoginForm({ next: nextRaw, onSignedIn }) {
           We sent a code to <strong>{email}</strong>. Enter it below, or tap the link in the email.
         </p>
         <label className="app-field">
-          <span>8-digit code</span>
+          <span>6-digit code</span>
           <input
             inputMode="numeric"
             autoComplete="one-time-code"

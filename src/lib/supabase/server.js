@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { fetchWithTimeout } from '../resilience.js'
-import { cookieOptions } from './cookies.js'
+import { cookieOptions } from './cookieOptions.js'
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY

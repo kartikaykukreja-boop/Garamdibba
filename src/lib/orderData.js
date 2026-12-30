@@ -39,35 +39,31 @@ export async function loadExtras(admin, forCache = false) {
 }
 
 // Boxes already booked per slot for a date and meal, plus today's same-day orders.
+// Slot capacity counts stops for the rider: different meals from one basket are one stop.
+export const countDrops = (rows) => new Set(rows.map((row) => row.order?.checkout_id ?? row.order_id)).size
 const BOOKED = ['scheduled', 'preparing', 'out_for_delivery', 'delivered']
 export async function slotLoad(admin, date, meal) {
   const { data } = await admin
     .from('deliveries')
-    .select('slot, quantity')
+    .select('slot, quantity, order_id, order:orders(checkout_id)')
     .eq('delivery_date', date)
     .eq('meal', meal)
     .in('status', BOOKED)
-  const bySlot = {}
-  let total = 0
-  for (const row of data ?? []) {
-    bySlot[row.slot] = (bySlot[row.slot] ?? 0) + 1
-    total += row.quantity
-  }
-  return { bySlot, total }
+  const bySlot = Object.fromEntries(Object.entries(Object.groupBy(data ?? [], (row) => row.slot)).map(([slot, rows]) => [slot, countDrops(rows)]))
+  return { bySlot, total: (data ?? []).reduce((sum, row) => sum + row.quantity, 0) }
 }
 
 // The same count for one slot across many dates, in one query. Returns { date: load }.
 export async function slotLoadByDate(admin, dates, meal, slot) {
   const { data } = await admin
     .from('deliveries')
-    .select('delivery_date')
+    .select('delivery_date, order_id, order:orders(checkout_id)')
     .in('delivery_date', dates)
     .eq('meal', meal)
     .eq('slot', slot)
     .in('status', BOOKED)
-  const loads = Object.fromEntries(dates.map((date) => [date, { bySlot: { [slot]: 0 } }]))
-  for (const row of data ?? []) loads[row.delivery_date].bySlot[slot] += 1
-  return loads
+  const perDate = Object.groupBy(data ?? [], (row) => row.delivery_date)
+  return Object.fromEntries(dates.map((date) => [date, { bySlot: { [slot]: countDrops(perDate[date] ?? []) } }]))
 }
 
 // Same-day boxes ordered today for today's meal (counts toward SAME_DAY_CAP).
@@ -78,7 +74,7 @@ export async function sameDayBoxes(admin, meal) {
     .select('quantity')
     .eq('start_date', today)
     .eq('meal', meal)
-    .in('plan_id', ['1-day', 'bowl-1-day'])
+    .in('plan_id', ['1-day', 'dinner-1-day', 'bowl-1-day'])
     .in('status', ['confirmed', 'completed'])
   return (data ?? []).reduce((n, row) => n + row.quantity, 0)
 }
@@ -98,7 +94,7 @@ export async function nextCreditSlot(admin, order, notBefore, closed) {
   const weekdays = order.weekdays?.length ? order.weekdays : [1, 2, 3, 4, 5, 6]
   const { dates } = planDates(from, 1, { weekdays, closed })
   const date = dates[0]
-  return { date, item: dishFor(order.menu, date, order.bowl_choice).label }
+  return { date, item: dishFor(order.menu, date, order.bowl_choice, order.meal).label }
 }
 
 // ── Proof photos (private "proofs" bucket) ──────────────────────────────

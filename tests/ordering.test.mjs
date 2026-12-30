@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { quoteBasket } from '../src/lib/basket.js'
+import { MAX_LINES, linesForItems, planChoices, quoteBasket } from '../src/lib/basket.js'
 import { quoteOrder } from '../src/lib/catalog.js'
 import { safeNextPath } from '../src/lib/safeRedirect.js'
 
@@ -14,6 +14,34 @@ test('plan price comes from the catalogue, not the browser', () => {
   const q = quoteOrder({ ...dabbaWeek, price: 1, total: 1 })
   assert.equal(q.mealsTotal, 870)
   assert.equal(q.schedule.length, 6)
+})
+
+test('a daily Dabba order buys multiples of the selected day’s dish only', () => {
+  const lines = linesForItems({
+    items: [{ menu: 'north_indian', quantity: 5 }],
+    term: '1-day',
+    meal: 'lunch',
+    startDate: '2026-12-30',
+  })
+  const basket = quoteBasket({ lines })
+  assert.equal(basket.meals, 5)
+  assert.equal(basket.mealsTotal, 925)
+  assert.deepEqual(basket.lines[0].quote.schedule, [{ date: '2026-12-30', item: 'Everyday Dabba: Rajma' }])
+})
+
+test('the weekly dinner checkout uses six dinner dishes and the published dinner price', () => {
+  const lines = linesForItems({
+    items: [{ menu: 'north_indian', quantity: 1 }, { menu: 'protein_bowl', bowlSlug: 'tex-mex', quantity: 2 }],
+    term: '1-week',
+    meal: 'dinner',
+    startDate: '2026-12-28',
+  })
+  assert.deepEqual(lines.map(({ planId }) => planId), ['dinner-1-week', 'bowl-1-week'])
+  const basket = quoteBasket({ lines })
+  assert.equal(basket.mealsTotal, 930 + 2 * 870)
+  assert.equal(basket.lines[0].quote.schedule.length, 6)
+  assert.match(basket.lines[0].quote.schedule[0].item, /Dal Palak.*Aloo Gobi/)
+  assert.ok(basket.lines[1].quote.schedule.every(({ item }) => item === 'Tex-Mex Bowl'))
 })
 
 test('savings compare with the same menu’s single price and are never negative', () => {
@@ -61,8 +89,60 @@ test('add-on prices come from the catalogue; unknown or sold-out items are dropp
 })
 
 test('basket size is capped', () => {
-  assert.equal(quoteBasket({ lines: Array(5).fill(bowlDay) }), null)
+  assert.equal(quoteBasket({ lines: Array(MAX_LINES + 1).fill(bowlDay) }), null)
   assert.equal(quoteBasket({ lines: [] }), null)
+})
+
+const group = [
+  { menu: 'north_indian', bowlSlug: '', quantity: 2 },
+  { menu: 'protein_bowl', bowlSlug: 'pesto-paneer', quantity: 2 },
+  { menu: 'protein_bowl', bowlSlug: 'pindi-chole', quantity: 1 },
+]
+const when = { meal: 'lunch', startDate: monday, slot: '13:00', weekdays: [1, 2, 3, 4, 5, 6] }
+
+test('one person can order different meals for five people, one delivery fee', () => {
+  const b = quoteBasket({ lines: linesForItems({ items: group, ...when }), roadKm: 3.5 })
+  assert.equal(b.problem, null)
+  assert.equal(b.meals, 5)
+  assert.equal(b.mealsTotal, 2 * 185 + 3 * 180)
+  assert.equal(b.deliveryFee, 10)
+})
+
+test('the same basket can become a plan, except items marked once', () => {
+  const weekly = planChoices(group).find((c) => c.term === '1-week')
+  const b = quoteBasket({ lines: linesForItems({ items: group, term: '1-week', ...when }), roadKm: 1 })
+  assert.equal(b.mealsTotal, weekly.total)
+  assert.equal(b.savings, weekly.savings)
+  assert.equal(b.meals, 30)
+  const mixed = linesForItems({ items: [group[0], { ...group[1], once: true }], term: '4-week', ...when })
+  assert.deepEqual(mixed.map((l) => l.planId), ['4-week', 'bowl-1-day'])
+})
+
+test('only plan lengths that every meal offers are shown', () => {
+  assert.ok(!planChoices(group).some((c) => c.term === '4-week')) // bowls stop at 2 weeks
+  assert.ok(planChoices([group[0]]).some((c) => c.term === '4-week'))
+  assert.deepEqual(planChoices([{ ...group[0], once: true }]), [])
+})
+
+test('very large orders are sent to WhatsApp', () => {
+  const lines = Array(5).fill({ ...bowlDay, quantity: 20 })
+  assert.match(quoteBasket({ lines }).problem, /WhatsApp/)
+})
+
+test('the ₹10 payment test item costs exactly ₹10 and its price never buys food', () => {
+  const testItem = { menu: 'protein_bowl', bowlSlug: 'payment-test', quantity: 1 }
+  const alone = quoteBasket({ lines: linesForItems({ items: [testItem], term: '1-week', ...when }), roadKm: 4.5 })
+  assert.equal(alone.total, 10)
+  assert.equal(alone.problem, null)
+  assert.deepEqual(planChoices([testItem]), [])
+  const mixed = quoteBasket({ lines: linesForItems({ items: [testItem, ...group], ...when }), roadKm: 3.5 })
+  assert.equal(mixed.total, 930) // the normal ₹920 basket, delivery fee included
+  for (const bad of [
+    { ...bowlDay, planId: 'payment-test', bowlSlug: 'pesto-paneer' },
+    { ...bowlDay, planId: 'payment-test' },
+    { ...bowlDay, menu: 'north_indian', planId: 'payment-test', bowlSlug: 'payment-test' },
+    { ...bowlDay, bowlSlug: 'payment-test' },
+  ]) assert.equal(quoteBasket({ lines: [bad] }), null)
 })
 
 test('allergies: an unsafe bowl is blocked', () => {

@@ -17,5 +17,8 @@ export const KITCHEN = {
 // Orders are only accepted for addresses within this road distance of the kitchen.
 export const DELIVERY_RADIUS_KM = num(process.env.NEXT_PUBLIC_DELIVERY_RADIUS_KM, MAX_DELIVERY_KM)
 
+// The ₹10 payment test item. Never on the live website (Vercel production).
+export const testItemEnabled = () => process.env.VERCEL_ENV !== 'production'
+
 // Riders' GPS points are pushed at most this often (milliseconds).
 export const RIDER_PING_MS = 8000

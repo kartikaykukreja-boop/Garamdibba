@@ -35,9 +35,9 @@ export default function TopUp() {
         onDismiss: () => setBusy(false),
         onFailure: (text) => setMessage({ error: true, text }),
       })
-    } catch (error) {
+    } catch {
       setBusy(false)
-      setMessage({ error: true, text: error.message })
+      setMessage({ error: true, text: 'We couldn’t open the payment window. Check your internet connection and try again.' })
     }
   }
 

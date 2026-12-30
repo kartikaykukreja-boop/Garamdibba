@@ -1,6 +1,19 @@
-import HomePage from './page.jsx'
+import { ButtonLink, Eyebrow, OrderButton } from '../ui.jsx'
 
-// Unknown URLs show the homepage, as the previous single-page app did.
+export const metadata = { title: { absolute: 'Page not found | Garam Dibba' } }
+
 export default function NotFound() {
-  return <HomePage />
+  return (
+    <main>
+      <section className="not-found shell">
+        <Eyebrow>404</Eyebrow>
+        <h1>Page not found</h1>
+        <p>This dibba is empty. Try the menu or order on WhatsApp.</p>
+        <div className="hero-actions">
+          <ButtonLink to="/menu" className="button-outline">See the menu</ButtonLink>
+          <OrderButton />
+        </div>
+      </section>
+    </main>
+  )
 }
