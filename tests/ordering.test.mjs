@@ -16,6 +16,21 @@ test('plan price comes from the catalogue, not the browser', () => {
   assert.equal(q.schedule.length, 6)
 })
 
+test('checkout plans follow the available dates from the start date even with old weekday selections', () => {
+  const startDate = '2027-01-08'
+  const closed = ['2027-01-11']
+  const lines = [
+    { ...dabbaWeek, startDate, planId: '3-day', weekdays: [5] },
+    { ...bowlDay, startDate, planId: 'bowl-1-week', weekdays: [5] },
+  ]
+  const basket = quoteBasket({ lines, closed })
+  assert.equal(basket.problem, null)
+  assert.deepEqual(basket.lines[0].quote.schedule.map(({ date }) => date), [startDate, '2027-01-09', '2027-01-12'])
+  assert.deepEqual(basket.lines[1].quote.schedule.map(({ date }) => date), [
+    startDate, '2027-01-09', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15',
+  ])
+})
+
 test('a daily Dabba order buys multiples of the selected day’s dish only', () => {
   const lines = linesForItems({
     items: [{ menu: 'north_indian', quantity: 5 }],

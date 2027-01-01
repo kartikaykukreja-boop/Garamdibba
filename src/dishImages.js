@@ -6,10 +6,15 @@ export const menuImages = {
   protein_bowl: bowlImages['paneer-lababdar'],
 }
 
-// dish comes from catalog.dishFor(): { name, bowlSlug? }
-export function dishImage(menu, dish) {
-  if (menu === 'protein_bowl') return bowlImages[dish?.bowlSlug] ?? menuImages.protein_bowl
+// Use a matching photo in dated menus, where a generic photo could imply a different dish.
+export function datedDishImage(menu, dish) {
+  if (menu === 'protein_bowl') return bowlImages[dish?.bowlSlug] ?? null
   if (/paratha/i.test(dish?.name ?? '')) return photos.alooParatha.src
   if (/rajma/i.test(dish?.name ?? '')) return photos.rajmaChawal.src
-  return menuImages.north_indian
+  if (dish?.name === 'Pav Bhaji') return photos.dinnerPavBhaji.src
+  return null
+}
+
+export function dishImage(menu, dish) {
+  return datedDishImage(menu, dish) ?? menuImages[menu]
 }

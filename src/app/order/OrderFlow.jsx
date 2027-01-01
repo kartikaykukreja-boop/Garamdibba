@@ -31,9 +31,9 @@ import AddressPicker from '../../components/AddressPicker.jsx'
 import CutoffCountdown from '../../components/CutoffCountdown.jsx'
 import { useNextOrderable } from '../../components/useNextOrderable.js'
 import LoginForm from '../login/LoginForm.jsx'
-import { ALLERGENS_VERIFIED, MENUS, TEST_ITEM, bowlAllergens, conflicts, dishFor, isTestItem, plansForMeal } from '../../lib/catalog.js'
+import { ALLERGENS_VERIFIED, MENUS, MENU_ORDER, TEST_ITEM, bowlAllergens, conflicts, dishFor, isTestItem, plansForMeal, quoteOrder } from '../../lib/catalog.js'
 import { MAX_LINES, MAX_PER_ITEM, SINGLE, linesForItems, planForTerm, quoteBasket, singlePrice } from '../../lib/basket.js'
-import { addDays, canOrderFor, earliestDate, formatDate, friendlyDate, isOpenDay, todayIST, weekday } from '../../lib/dates.js'
+import { addDays, canOrderFor, earliestDate, formatDate, friendlyDate, isOpenDay, latestStartDate, nextOpenDay, todayIST, weekday } from '../../lib/dates.js'
 import { slotOptions } from '../../lib/slots.js'
 import {
   ALLERGENS,
@@ -54,7 +54,7 @@ import {
 import { normalisePhone } from '../../lib/validate.js'
 import { bowls, whatsappHref } from '../../siteData.js'
 import { bowlImages } from '../../images.js'
-import { dishImage, menuImages } from '../../dishImages.js'
+import { datedDishImage, dishImage, menuImages } from '../../dishImages.js'
 import { boxNutritionForDate } from '../../nutrition.js'
 import { nutritionSummary } from '../../nutritionData.js'
 import { checkLocation, createOrder, getCheckoutProfile, getSlotLoad, joinWaitlist } from './actions.js'
@@ -73,8 +73,7 @@ const STEPS = [
   { id: 'review', label: 'Pay' },
 ]
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const ALL_WEEKDAYS = SUNDAY_CLOSED ? [1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
-const TERM_LABEL = { '1-day': 'Daily', '3-day': '3-Day', '1-week': 'Weekly', '2-week': '2-Week', '4-week': '4-Week' }
+const TERM_LABEL = { '1-day': 'One-time daily', '3-day': 'Three-day', '1-week': 'Weekly', '2-week': 'Two-week', '4-week': 'Four-week' }
 const itemKey = (item) => `${item.menu}|${item.bowlSlug ?? ''}`
 const itemName = (item) => (isTestItem(item) ? TEST_ITEM.name : item.menu === 'north_indian' ? 'Everyday Dabba' : bowls.find((b) => b.slug === item.bowlSlug)?.name ?? 'Bowl of the day')
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -148,10 +147,11 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   // `once` keeps an item out of the repeating plan selected at the start.
   const [items, setItems] = useState(initial.items ?? [])
   const [pickedTerm, setTerm] = useState(initial.term ?? null)
+  const [planMenu, setPlanMenu] = useState(initial.menu ?? 'north_indian')
+  const [foodMenu, setFoodMenu] = useState(initial.menu ?? 'north_indian')
   // Meal follows the live cutoff (lunch → dinner → tomorrow) unless a reorder link set it.
   const [meal, setMeal] = useState(initial.meal ?? null)
   const [startDate, setStartDate] = useState(initial.startDate ?? null)
-  const [weekdays, setWeekdays] = useState(initial.weekdays?.length ? initial.weekdays : ALL_WEEKDAYS)
   const [slot, setSlot] = useState(initial.slot ?? saved?.defaultSlot ?? null)
   const [extras, setExtras] = useState({})
   const [details, setDetails] = useState(() => emptyDetails(saved))
@@ -180,7 +180,9 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
     if (Object.hasOwn(TERM_LABEL, draft.term)) setTerm(draft.term)
     if (MEAL_ORDER.includes(draft.meal)) setMeal(draft.meal)
     if (draft.startDate && draft.startDate >= todayIST()) setStartDate(draft.startDate)
-    if (draft.weekdays?.length) setWeekdays(draft.weekdays)
+    const savedMenu = draft.planMenu ?? draft.items?.[0]?.menu
+    if (MENU_ORDER.includes(savedMenu)) setPlanMenu(savedMenu)
+    if (MENU_ORDER.includes(draft.foodMenu ?? savedMenu)) setFoodMenu(draft.foodMenu ?? savedMenu)
     if (draft.slot) setSlot(draft.slot)
     if (draft.extras) setExtras(draft.extras)
     if (draft.details) setDetails((d) => ({ ...d, ...Object.fromEntries(Object.entries(draft.details).filter(([, v]) => v !== '' && v != null)) }))
@@ -191,15 +193,19 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
   useEffect(() => {
     if (!restored.current) return
-    writeDraft({ flowVersion: 3, step, point, loc, items, term: pickedTerm, meal, startDate, weekdays, slot, extras, details })
-  }, [step, point, loc, items, pickedTerm, meal, startDate, weekdays, slot, extras, details])
+    writeDraft({ flowVersion: 3, step, point, loc, items, term: pickedTerm, planMenu, foodMenu, meal, startDate, slot, extras, details })
+  }, [step, point, loc, items, pickedTerm, planMenu, foodMenu, meal, startDate, slot, extras, details])
 
   // Default meal and date follow the live cutoff: lunch → tonight's dinner → tomorrow's lunch.
   useEffect(() => {
     if (!next) return
+    const chosenMeal = meal ?? next.meal
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the default meal follows the live cutoff clock
-    if (!meal) setMeal(next.meal)
-    if (!startDate) setStartDate(meal ? earliestDate(meal, next.now, closed) : next.date)
+    if (!meal) setMeal(chosenMeal)
+    if (!startDate || !canOrderFor(startDate, chosenMeal, next.now, closed)) {
+      const openDate = startDate ? nextOpenDay(startDate, closed) : null
+      setStartDate(openDate && canOrderFor(openDate, chosenMeal, next.now, closed) ? openDate : earliestDate(chosenMeal, next.now, closed))
+    }
   }, [next, meal, startDate, closed])
 
   // ── Derived values ─────────────────────────────────────────
@@ -208,8 +214,8 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   const hasRepeat = items.some((item) => !item.once && !isTestItem(item) && planForTerm(item.menu, term, meal))
   const extrasList = useMemo(() => Object.entries(extras).filter(([, qty]) => qty > 0).map(([id, qty]) => ({ id, qty })), [extras])
   const basketLines = useMemo(
-    () => (meal && startDate ? linesForItems({ items, term, meal, startDate, weekdays, slot }) : []),
-    [items, term, meal, startDate, weekdays, slot],
+    () => (meal && startDate ? linesForItems({ items, term, meal, startDate, slot }) : []),
+    [items, term, meal, startDate, slot],
   )
   const menuExtras = useMemo(
     () => extrasCatalog.filter((x) => !items.length || x.menus.some((m) => items.some((i) => i.menu === m))),
@@ -274,7 +280,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
   function problemFor(id) {
-    if (id === 'plan' && !pickedTerm) return 'Choose a plan to continue.'
+    if (id === 'plan' && !planForTerm(planMenu, pickedTerm, meal)) return 'Choose a plan to continue.'
     if (id === 'location') {
       if (loc.status === 'checking') return 'Checking your location…'
       if (loc.status !== 'ok') return 'Drop a pin inside our delivery area to continue.'
@@ -283,8 +289,8 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
       if (!meal || !startDate || !canOrderFor(startDate, meal, next?.now ?? new Date(), closed)) return 'Choose an available delivery date.'
       if (!items.length) return 'Add at least one meal to continue.'
       if (isPlan && !hasRepeat) return term === '4-week'
-        ? 'The 4-Week plan needs an Everyday Dabba. Add one, or choose a shorter plan for protein bowls.'
-        : 'Choose at least one meal for your plan, or switch to Daily.'
+        ? 'The four-week plan needs an Everyday Dabba. Add one, or choose a shorter plan for protein bowls.'
+        : 'Choose at least one meal for your plan, or switch to One-time daily.'
     }
     if (id === 'schedule') {
       if (!basket) return 'Pick a date.'
@@ -309,6 +315,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   function continueFrom(current) {
     const problem = problemFor(current)
     if (problem) return setError(problem)
+    if (current === 'plan') setFoodMenu(planMenu)
     const order = STEPS.map((s) => s.id)
     let target = order[order.indexOf(current) + 1]
     if (target === 'location' && loc.status === 'ok') target = 'schedule'
@@ -335,6 +342,12 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   function chooseMeal(id) {
     setMeal(id)
     if (next && (!startDate || !canOrderFor(startDate, id, next.now, closed))) setStartDate(earliestDate(id, next.now, closed))
+  }
+
+  function chooseStartDate(date) {
+    if (!canOrderFor(date, meal, next?.now ?? new Date(), closed)) return setError('Choose a date when the kitchen is open and orders are still available.')
+    setError('')
+    setStartDate(date)
   }
 
   // Jump back only to steps already reachable.
@@ -431,7 +444,12 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
   }
   const dabba = startDate ? dishFor('north_indian', startDate, undefined, meal) : null
   const bowlOfDay = startDate ? dishFor('protein_bowl', startDate) : null
-  const planLines = basket?.lines.filter((l) => l.quote.plan.boxes > 1) ?? []
+  const foodLines = basket?.lines.filter((line) => line.menu === foodMenu && !isTestItem(line)) ?? []
+  const dabbaPlan = planForTerm('north_indian', term, meal)
+  const dabbaPreview = step === 'menu' && foodMenu === 'north_indian' && isPlan && !foodLines.length && startDate && meal
+    ? quoteOrder({ menu: foodMenu, planId: dabbaPlan.id, startDate, meal, closed, allergies: details.allergies })
+    : null
+  const foodSchedules = dabbaPreview ? [{ menu: foodMenu, quote: dabbaPreview }] : foodLines
   const ctaLabel =
     step === 'review'
       ? busy
@@ -492,7 +510,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
           {step === 'plan' && (
             <section className="app-card of-step">
               <h2 className="of-title">Choose your meal plan</h2>
-              <p className="app-muted">Choose lunch or dinner, then how many days you’d like to order for.</p>
+              <p className="app-muted">Compare what each meal costs, then choose your plan.</p>
               <div className="app-segment of-meal-toggle" role="radiogroup" aria-label="Meal">
                 {MEAL_ORDER.map((id) => (
                   <button key={id} type="button" role="radio" aria-checked={meal === id} className={meal === id ? 'is-active' : ''} onClick={() => chooseMeal(id)}>
@@ -500,20 +518,22 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                   </button>
                 ))}
               </div>
-              <div className="of-plan-grid" role="radiogroup" aria-label="Plan length">
-                {plansForMeal('north_indian', meal).map((plan) => {
-                  const bowl = planForTerm('protein_bowl', plan.term, meal)
+              <MenuChoice value={planMenu} onChange={(menu) => { setPlanMenu(menu); setError('') }} />
+              <div className="of-plan-grid" role="radiogroup" aria-label={`${MENUS[planMenu].name} plan length`}>
+                {plansForMeal(planMenu, meal).map((plan) => {
+                  const { unit, units } = MENUS[planMenu]
+                  const saving = planForTerm(planMenu, SINGLE, meal).price - plan.price
                   return (
                     <button key={plan.term} type="button" role="radio" aria-checked={pickedTerm === plan.term} className={`of-plan ${pickedTerm === plan.term ? 'is-active' : ''}`} onClick={() => { setError(''); setTerm(plan.term) }}>
                       <strong>{TERM_LABEL[plan.term]}</strong>
-                      <span className="of-plan-meta">{count(plan.boxes, 'delivery day')}</span>
-                      <span>Everyday Dabba <b>{rupees(plan.total)}</b></span>
-                      {bowl && <span>Protein Bowl <b>{rupees(bowl.total)}</b></span>}
+                      <span className="of-plan-price">{rupees(plan.price)} <small>per {unit}</small></span>
+                      <span className="of-plan-meta">{rupees(plan.total)} for {count(plan.boxes, unit, units)}</span>
+                      {saving > 0 && <span className="of-plan-meta">Save {rupees(saving)} per {unit}</span>}
                     </button>
                   )
                 })}
               </div>
-              <p className="app-hint">Prices are for one box or bowl on each delivery day. We deliver Monday to Saturday.</p>
+              <p className="app-hint">{SUNDAY_CLOSED && 'We deliver Monday to Saturday. '}{planMenu === 'protein_bowl' && 'Protein Bowl plans run up to two weeks. '}Savings are compared with the one-time price.</p>
               <Link className="text-link" href="/meal-plans#combo">See lunch + dinner combo plans</Link>
             </section>
           )}
@@ -543,56 +563,60 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
 
           {step === 'menu' && (
             <section className="app-card of-step">
-              <h2 className="of-title">Choose your delivery day</h2>
+              <h2 className="of-title">{isPlan ? 'Choose your start date' : 'Choose your delivery day'}</h2>
               <p className="app-muted">{MEALS[meal]?.label} · {TERM_LABEL[term]}{isPlan ? ' plan' : ' order'} <button type="button" className="app-linkbutton" onClick={() => go('plan')}>Change plan</button></p>
-              <DateChips meal={meal} value={startDate} onChange={setStartDate} closed={closed} now={now} />
+              <DateChips meal={meal} value={startDate} onChange={chooseStartDate} closed={closed} now={now} />
+              {startDate && <p className="app-hint" role="status"><strong>{isPlan ? 'Selected start date' : 'Delivery date'}</strong> {formatDate(startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. {isPlan && 'The rest of your deliveries follow on the kitchen’s open days.'}</p>}
+              <MenuChoice value={foodMenu} onChange={setFoodMenu} />
 
-              <h3 className="of-subtitle">Everyday Dabba</h3>
-              <p className="app-hint">{isPlan ? 'The kitchen serves the scheduled dish each day. This is the dish for your selected start date.' : 'This is the Everyday Dabba for the date you picked. Choose how many you need.'}</p>
-              <MenuItem
-                wide
-                item={{ menu: 'north_indian' }}
-                image={dabba ? dishImage('north_indian', dabba) : menuImages.north_indian}
-                name={dabba ? dabba.name : 'Everyday Dabba'}
-                note={dabba?.sides ?? MENUS.north_indian.blurb}
-                nutrition={dabba ? boxNutritionForDate(meal, startDate) : null}
-                price={planForTerm('north_indian', term, meal).price}
-                warning={dabba ? unsafeNote(dabba.allergens) : ''}
-                quantity={quantityOf({ menu: 'north_indian' })}
-                setQuantity={setQuantity}
-              />
-
-              <h3 className="of-subtitle">Protein Bowls</h3>
-              <p className="app-hint">{planForTerm('protein_bowl', term, meal)
-                ? 'Pick any of the available bowls and choose the quantity you want.'
-                : 'Protein Bowl plans go up to 2-Week. You can add bowls once with the first delivery of your 4-Week Dabba plan.'}</p>
-              <div className="of-item-grid">
-                {bowls.filter((b) => !b.onRequest).map((b) => (
-                  <MenuItem
-                    key={b.slug}
-                    item={{ menu: 'protein_bowl', bowlSlug: b.slug }}
-                    image={bowlImages[b.slug]}
-                    name={b.name}
-                    nutrition={b.nutrition}
-                    price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
-                    warning={unsafeNote(bowlAllergens(b.slug))}
-                    quantity={quantityOf({ menu: 'protein_bowl', bowlSlug: b.slug })}
-                    setQuantity={setQuantity}
-                  />
-                ))}
+              {foodMenu === 'north_indian' ? <>
+                <h3 className="of-subtitle">Everyday Dabba</h3>
                 <MenuItem
-                  item={{ menu: 'protein_bowl' }}
-                  image={bowlOfDay ? dishImage('protein_bowl', bowlOfDay) : menuImages.protein_bowl}
-                  name="Bowl of the day"
-                  note={bowlOfDay ? `${bowlOfDay.name.replace(' Bowl', '')} that day, different daily on a plan` : 'A different bowl each day'}
-                  nutrition={bowls.find(({ slug }) => slug === bowlOfDay?.bowlSlug)?.nutrition}
-                  price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
-                  warning={bowlOfDay ? unsafeNote(bowlOfDay.allergens) : ''}
-                  quantity={quantityOf({ menu: 'protein_bowl' })}
+                  wide
+                  item={{ menu: 'north_indian' }}
+                  image={datedDishImage('north_indian', dabba)}
+                  name={dabba ? dabba.name : 'Everyday Dabba'}
+                  note={dabba?.sides ?? MENUS.north_indian.blurb}
+                  nutrition={dabba ? boxNutritionForDate(meal, startDate) : null}
+                  price={dabbaPlan.price}
+                  warning={dabba ? unsafeNote(dabba.allergens) : ''}
+                  quantity={quantityOf({ menu: 'north_indian' })}
                   setQuantity={setQuantity}
                 />
-              </div>
-              {bowls.some((b) => b.onRequest) && <p className="app-hint">Paneer Pasanda is available on request. <a href={whatsappHref('Paneer Pasanda Bowl')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>.</p>}
+              </> : <>
+                <h3 className="of-subtitle">Protein Bowls</h3>
+                <p className="app-hint">{planForTerm('protein_bowl', term, meal)
+                  ? 'Pick any of the available bowls and choose the quantity you want.'
+                  : 'Protein Bowl plans go up to 2-Week. You can add bowls once with the first delivery of your 4-Week Dabba plan.'}</p>
+                <div className="of-item-grid">
+                  {bowls.filter((b) => !b.onRequest).map((b) => (
+                    <MenuItem
+                      key={b.slug}
+                      item={{ menu: 'protein_bowl', bowlSlug: b.slug }}
+                      image={bowlImages[b.slug]}
+                      name={b.name}
+                      nutrition={b.nutrition}
+                      price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
+                      warning={unsafeNote(bowlAllergens(b.slug))}
+                      quantity={quantityOf({ menu: 'protein_bowl', bowlSlug: b.slug })}
+                      setQuantity={setQuantity}
+                    />
+                  ))}
+                  <MenuItem
+                    item={{ menu: 'protein_bowl' }}
+                    image={bowlOfDay ? dishImage('protein_bowl', bowlOfDay) : menuImages.protein_bowl}
+                    name="Bowl of the day"
+                    note={bowlOfDay ? `${bowlOfDay.name.replace(' Bowl', '')} that day, different daily on a plan` : 'A different bowl each day'}
+                    nutrition={bowls.find(({ slug }) => slug === bowlOfDay?.bowlSlug)?.nutrition}
+                    price={(planForTerm('protein_bowl', term, meal) ?? planForTerm('protein_bowl', SINGLE, meal)).price}
+                    warning={bowlOfDay ? unsafeNote(bowlOfDay.allergens) : ''}
+                    quantity={quantityOf({ menu: 'protein_bowl' })}
+                    setQuantity={setQuantity}
+                  />
+                </div>
+                {bowls.some((b) => b.onRequest) && <p className="app-hint">Paneer Pasanda is available on request. <a href={whatsappHref('Paneer Pasanda Bowl')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>.</p>}
+              </>}
+              {isPlan && foodSchedules.map((line) => <DatedMenu key={itemKey(line)} line={line} meal={meal} />)}
               {testItem && (
                 <>
                   <h3 className="of-subtitle">For testing only</h3>
@@ -602,7 +626,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                   </div>
                 </>
               )}
-              <p className="app-hint">Seasonal sabzi may change based on freshness.</p>
+              {foodMenu === 'north_indian' && <p className="app-hint">Seasonal sabzi may change based on freshness.</p>}
             </section>
           )}
 
@@ -644,12 +668,9 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
                   </p>
                 </div>
               )}
-              {isPlan && <PlanSchedule
+              {isPlan && <PlanRepeats
                 items={items.filter((item) => !isTestItem(item) && planForTerm(item.menu, term, meal))}
                 setOnce={setOnce}
-                weekdays={weekdays}
-                setWeekdays={setWeekdays}
-                lines={planLines}
               />}
               {basket?.problem && <p className="app-alert app-alert-error"><TriangleAlert size={16} aria-hidden="true" /> {basket.problem}</p>}
             </section>
@@ -820,7 +841,7 @@ export default function OrderFlow({ kitchen, radiusKm, closed, extrasCatalog, sa
               <button
                 type="button"
                 className="button of-cta"
-                disabled={busy || (step === 'plan' ? !pickedTerm : !items.length) || (step === 'location' && loc.status !== 'ok')}
+                disabled={busy || (step === 'plan' ? !planForTerm(planMenu, pickedTerm, meal) : !items.length) || (step === 'location' && loc.status !== 'ok')}
                 onClick={() => (step === 'review' ? pay() : continueFrom(step))}
               >
                 {step === 'review' && <Lock size={16} aria-hidden="true" />}
@@ -931,9 +952,9 @@ function Quantity({ name, value, onChange, disabled, small }) {
 function MenuItem({ item, image, name, note, nutrition, price, warning, quantity, setQuantity, wide }) {
   return (
     <article className={`of-item ${wide ? 'is-wide' : 'is-bowl'} ${quantity ? 'is-active' : ''} ${warning ? 'is-unsafe' : ''}`}>
-      <span className="of-item-photo">
+      {image && <span className="of-item-photo">
         <Image src={image} alt="" fill sizes={wide ? '(max-width: 700px) 40vw, 260px' : '(max-width: 700px) 45vw, 220px'} placeholder="blur" />
-      </span>
+      </span>}
       <div className="of-item-body">
         <strong>{name}</strong>
         {note && <small>{note}</small>}
@@ -948,55 +969,58 @@ function MenuItem({ item, image, name, note, nutrition, price, warning, quantity
   )
 }
 
-function PlanSchedule({ items, setOnce, weekdays, setWeekdays, lines }) {
-  const skipped = [...new Set(lines.flatMap((l) => l.quote.skippedForAllergy))].sort()
-  const longest = lines[0]?.quote
-  const dabbaSchedule = lines.find(({ menu }) => menu === 'north_indian')?.quote.schedule ?? []
+function MenuChoice({ value, onChange }) {
   return (
-    <div className="of-plan-offer">
-      <h3 className="of-subtitle">Your plan schedule</h3>
-      {items.length > 1 && (
-        <>
-          <h4 className="of-minor">Which meals should repeat?</h4>
-          <div className="of-chips">
-            {items.map((item) => {
-              const last = !item.once && items.filter((i) => !i.once).length === 1
-              return (
-                <label key={itemKey(item)} className={`of-chip ${item.once ? '' : 'is-active'}`}>
-                  <input type="checkbox" checked={!item.once} disabled={last} onChange={(e) => setOnce(item, !e.target.checked)} />
-                  {itemName(item)} × {item.quantity}
-                </label>
-              )
-            })}
-          </div>
-          <p className="app-hint">Anything you untick comes once, with the first delivery day you picked.</p>
-        </>
-      )}
-      <h4 className="of-minor">Deliver on</h4>
-      <div className="of-days" role="group" aria-label="Delivery days">
-        {ALL_WEEKDAYS.map((d) => {
-          const on = weekdays.includes(d)
+    <div className="app-segment of-meal-toggle" role="group" aria-label="Menu">
+      {MENU_ORDER.map((menu) => (
+        <button key={menu} type="button" aria-pressed={value === menu} className={value === menu ? 'is-active' : ''} onClick={() => onChange(menu)}>
+          {MENUS[menu].name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function DatedMenu({ line, meal }) {
+  const { schedule, skippedForAllergy, problem } = line.quote
+  if (problem) return <p className="app-hint">{problem}</p>
+  if (schedule.length < 2) return null
+  return (
+    <details className="of-dated-menu" open>
+      <summary>{itemName(line)} delivery menu</summary>
+      <p className="app-hint">{count(schedule.length, 'delivery')} from {formatDate(schedule[0].date)} to {formatDate(schedule.at(-1).date)}.</p>
+      <ol>
+        {schedule.map(({ date }) => {
+          const dish = dishFor(line.menu, date, line.bowlSlug, meal)
+          const photo = datedDishImage(line.menu, dish)
           return (
-            <button key={d} type="button" aria-pressed={on} className={on ? 'is-active' : ''} onClick={() => setWeekdays((w) => (on ? (w.length > 1 ? w.filter((x) => x !== d) : w) : [...w, d].sort()))}>
-              {DAY_SHORT[d]}
-            </button>
+            <li key={date}>
+              {photo && <Image src={photo} alt="" width={64} height={48} placeholder="blur" />}
+              <div><time dateTime={date}>{formatDate(date)}</time><strong>{dish.name}</strong></div>
+            </li>
           )
         })}
+      </ol>
+      {skippedForAllergy.length > 0 && <p className="app-hint">Skipped for your allergies (credit kept): {skippedForAllergy.map((date) => formatDate(date)).join(', ')}.</p>}
+    </details>
+  )
+}
+
+function PlanRepeats({ items, setOnce }) {
+  if (items.length < 2) return null
+  const repeats = items.filter((item) => !item.once).length
+  return (
+    <div className="of-plan-offer">
+      <h3 className="of-subtitle">Which meals should repeat?</h3>
+      <div className="of-chips">
+        {items.map((item) => (
+          <label key={itemKey(item)} className={`of-chip ${item.once ? '' : 'is-active'}`}>
+            <input type="checkbox" checked={!item.once} disabled={!item.once && repeats === 1} onChange={(e) => setOnce(item, !e.target.checked)} />
+            {itemName(item)} × {item.quantity}
+          </label>
+        ))}
       </div>
-      {longest && longest.schedule.length > 0 && (
-        <p className="app-hint"><CalendarDays size={14} aria-hidden="true" /> {longest.schedule.length} days, {formatDate(longest.schedule[0].date)} to {formatDate(longest.endDate)}.</p>
-      )}
-      {dabbaSchedule.length > 0 && (
-        <details>
-          <summary>See your Everyday Dabba menu by date</summary>
-          <ul className="of-lines">
-            {dabbaSchedule.map(({ date, item }) => (
-              <li key={date}><span>{formatDate(date)}</span><strong>{item.replace('Everyday Dabba: ', '')}</strong></li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {skipped.length > 0 && <p className="app-hint">Skipped for your allergies (credit kept): {skipped.map((d) => formatDate(d)).join(', ')}.</p>}
+      <p className="app-hint">Anything you untick comes once, on your selected start date.</p>
     </div>
   )
 }
@@ -1020,7 +1044,7 @@ function DateChips({ meal, value, onChange, closed, now }) {
       ))}
       <label className={`of-date-more ${value && !inChips ? 'is-active' : ''}`}>
         <small>Later</small>
-        <input type="date" min={todayIST(now)} max={addDays(todayIST(now), 30)} value={value && !inChips ? value : ''} onChange={(e) => e.target.value && onChange(e.target.value)} aria-label="Pick a later date" />
+        <input type="date" min={earliestDate(meal, now, closed)} max={latestStartDate(now)} value={value && !inChips ? value : ''} onChange={(e) => e.target.value && onChange(e.target.value)} aria-label="Pick a later date" />
       </label>
     </div>
   )

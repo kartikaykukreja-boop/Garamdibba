@@ -9,6 +9,7 @@ import {
   FREE_DELIVERY_MIN_MEALS,
   FREE_DELIVERY_ORDER_VALUE,
   MEALS,
+  SUNDAY_CLOSED,
   deliveryFeeFor,
 } from './rules.js'
 
@@ -152,7 +153,6 @@ export function quoteOrder({
   planId,
   quantity = 1,
   startDate,
-  weekdays,
   meal = 'lunch',
   bowlSlug,
   allergies = [],
@@ -168,7 +168,7 @@ export function quoteOrder({
   // The test price only ever goes with the test item, and the other way round.
   if ((planId === TEST_ITEM.slug) !== (bowlSlug === TEST_ITEM.slug)) return null
   const bowl = menu === 'protein_bowl' ? findBowl(bowlSlug) : null
-  const days = plan.boxes === 1 ? [0, 1, 2, 3, 4, 5, 6] : (weekdays?.length ? weekdays : [1, 2, 3, 4, 5, 6])
+  const days = plan.boxes > 1 && SUNDAY_CLOSED ? [1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6]
 
   let problem = null
   if (bowl && conflicts(bowlAllergens(bowl.slug), allergies).length) {
@@ -190,7 +190,7 @@ export function quoteOrder({
   if (!problem && !complete) {
     problem = 'This menu doesn’t have enough days that are safe for your allergies. Please try the other menu or call us.'
   }
-  // A single meal is for exactly the chosen day; a plan starts on the first chosen weekday from then.
+  // A single meal is for exactly the chosen day. Plans follow the kitchen's open days.
   if (!problem && plan.boxes === 1 && dates[0] !== startDate) {
     problem = 'We don’t deliver on that day. Please pick another day.'
   }

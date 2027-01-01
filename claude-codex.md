@@ -100,3 +100,27 @@ To see signed-in pages with sample data, follow the comment at the top of `tests
 ## Log
 
 Add new entries here: date, agent, request, what changed, commit, checks run, anything left open.
+
+### 31 December 2026 · Codex · Local security baseline
+
+- Audited Garamdibba at `94df76a` and wrote [the local baseline report](security-audit/BASELINE_2026-12-31.md). The report is local and untracked. No application code changed and no commit was made.
+- `npm audit` reported zero known vulnerabilities, all 28 tests at that revision passed, and the targeted source, artifact, and Git history scan found no credential matches. Loopback HTTP checks confirmed signed-out redirects and a healthy response with the fake backend.
+- The protected-route CSP replaced the global policy, dropping directives including `default-src`, `object-src`, and `frame-ancestors`. Credential rotation and deployed Supabase access policies remain unverified.
+
+### 1 January 2027 · Codex · Read handoff and verify branch
+
+- Read this file, ran `git fetch`, and compared `HEAD` with `origin/online-ordering` before editing. Both pointed to `aa37a6f`, with zero commits ahead or behind.
+- Checked the merged `next.config.mjs`. The route-specific `script-src` still replaces the full CSP on restricted routes. A runtime check on the merge commit remains open.
+- Updated this log only. No application tests were rerun for the handoff, and no commit or push was made.
+
+### 1 January 2027 · Codex · Production launch readiness
+
+- Fetched Git refs and reviewed ordering commit `aa37a6f`, the live branch, production checklists, and current vendor plans. `origin/main` at `8712caf` has no ordering routes. Lint and all 39 tests passed, and `npm audit` reported zero known vulnerabilities on the merged ordering branch.
+- Before taking public payments, make settlement retry transient database failures, narrow admin provisioning from the entire company domain to approved people, and preserve the complete CSP on protected routes. Verify payment capture, webhook delivery and retries, refunds, database permissions, OTP email delivery, and recovery on staging. No provider dashboards or live payments were accessed.
+- Recommended a small rollout on Supabase Pro Micro, Vercel Pro, custom SMTP, and Razorpay. Review address search and routing dependencies before launch. No application code, dashboard configuration, or deployment changed. No commit or push was made.
+
+### 1 January 2027 · Codex · Ordering plan and start-date selection
+
+- Separated Everyday Dabba and Protein Bowl plan displays, with one-time through four-week names where offered, per-meal prices, totals, and savings. Protein Bowl plans use the existing catalogue through two weeks.
+- Changed checkout to schedule consecutive open delivery days from the selected start date and show the dated dishes in Day & food. Used matching photos where available. Weekly plans still have six deliveries. The server uses the same schedule rules as the preview.
+- Included in the ordering UI commit on `online-ordering`. Lint, 40 automated tests, the production build, 10 local HTTP checks, and mobile Chrome checks passed with fixture data.

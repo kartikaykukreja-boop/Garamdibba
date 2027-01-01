@@ -17,10 +17,10 @@ export const singlePrice = (item, meal) => (isTestItem(item) ? TEST_ITEM.price :
 // The order screen keeps a simple basket: items [{ menu, bowlSlug, quantity, once }] that all travel
 // together, plus one optional plan length (`term`) for the whole basket. An item marked `once`
 // stays a single meal even when the rest becomes a plan. This turns it into order lines.
-export function linesForItems({ items, term = SINGLE, meal, startDate, weekdays, slot }) {
+export function linesForItems({ items, term = SINGLE, meal, startDate, slot }) {
   return items.map((item) => {
     const plan = isTestItem(item) ? findPlan('protein_bowl', TEST_ITEM.slug) : (!item.once && planForTerm(item.menu, term, meal)) || planForTerm(item.menu, SINGLE, meal)
-    return { menu: item.menu, planId: plan.id, bowlSlug: item.bowlSlug ?? '', quantity: item.quantity, meal, startDate, weekdays, slot }
+    return { menu: item.menu, planId: plan.id, bowlSlug: item.bowlSlug ?? '', quantity: item.quantity, meal, startDate, slot }
   })
 }
 
@@ -49,7 +49,7 @@ export const lineLabel = (line) => {
 }
 
 /**
- * lines: [{ menu, planId, bowlSlug, quantity, meal, startDate, weekdays, slot }]
+ * lines: [{ menu, planId, bowlSlug, quantity, meal, startDate, slot }]
  * One delivery fee per drop (same date, meal and slot), not per meal: two meals in one bag
  * cost one trip. A drop is free if any meal in it belongs to a plan that gets free delivery.
  * Returns null if any line is invalid, else a quote that may carry `problem`.

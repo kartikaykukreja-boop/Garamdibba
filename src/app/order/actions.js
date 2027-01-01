@@ -222,7 +222,6 @@ export async function createOrder(input, checkoutKey) {
     quantity: Math.trunc(Number(l?.quantity)),
     meal: MEALS[l?.meal] ? l.meal : null,
     startDate: isValidYmd(l?.startDate) ? l.startDate : null,
-    weekdays: pick(l?.weekdays, [0, 1, 2, 3, 4, 5, 6]),
     slot: typeof l?.slot === 'string' ? l.slot.slice(0, 5) : '',
   }))
   if (lines.some((l) => !l.menu || !l.meal || !l.startDate)) return { error: 'Please finish choosing your meal, date and slot.' }

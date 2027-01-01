@@ -23,6 +23,7 @@ function initialFromParams({ plan, bowl, menu }) {
   const menuId = fromPlan?.id ?? (MENUS[menu] ? menu : bowlSlug ? 'protein_bowl' : null)
   // A plan or bowl link starts with that meal already in the basket; ?menu= just opens the menu.
   return {
+    menu: menuId,
     items: fromPlan || bowlSlug ? [{ menu: menuId, bowlSlug: menuId === 'protein_bowl' ? bowlSlug : '', quantity: 1 }] : [],
     term: fromPlan ? findPlan(menuId, plan).term : bowlSlug ? SINGLE : null,
     meal: fromPlan?.id === 'north_indian' ? findPlan(menuId, plan).meal : null,
@@ -51,7 +52,7 @@ export default async function OrderPage({ searchParams }) {
   if (session && UUID.test(params.again ?? '')) {
     const { data: prev } = await admin
       .from('orders')
-      .select('id, user_id, checkout_id, menu, plan_id, bowl_choice, quantity, meal, slot, weekdays, deliveries(delivery_date)')
+      .select('id, user_id, checkout_id, menu, plan_id, bowl_choice, quantity, meal, slot, deliveries(delivery_date)')
       .eq('id', params.again)
       .maybeSingle()
     if (prev && prev.user_id === session.user.id) {
@@ -71,6 +72,7 @@ export default async function OrderPage({ searchParams }) {
           : { data: null }
       const term = crossSell ? SINGLE : findPlan(prev.menu, prev.plan_id)?.term ?? SINGLE
       Object.assign(initial, {
+        menu,
         items: crossSell
           ? [{ menu, bowlSlug: '', quantity: prev.quantity }]
           : (together?.length ? together : [prev]).map((o) => ({
@@ -82,7 +84,6 @@ export default async function OrderPage({ searchParams }) {
         term,
         meal: prev.meal ?? 'lunch',
         slot: prev.slot,
-        weekdays: prev.weekdays,
         startDate: prev.plan_id.endsWith('1-day') || crossSell ? addDays(todayIST(), 1) : addDays(last ?? todayIST(), 1),
         again: true,
         fromLink: true,
